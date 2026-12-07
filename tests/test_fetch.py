@@ -1,5 +1,4 @@
 import hashlib
-from datetime import date
 
 import pandas as pd
 import pytest
@@ -36,7 +35,7 @@ def test_normalize_leaves_large_gaps_and_nan():
     assert pd.isna(_one_row(Low=float("nan"))["low"].iloc[0])
 
 
-def test_fetch_all_excludes_today_and_writes_files(tmp_path, monkeypatch):
+def test_fetch_all_uses_pinned_end_and_writes_files(tmp_path, monkeypatch):
     calls = []
 
     def fake(ticker, **kw):
@@ -48,7 +47,7 @@ def test_fetch_all_excludes_today_and_writes_files(tmp_path, monkeypatch):
 
     monkeypatch.setattr(fetch.yf, "download", fake)
     paths = fetch.fetch_all(tmp_path / "raw")
-    assert {k["end"] for k in calls} == {date.today().isoformat()}
+    assert {k["end"] for k in calls} == {fetch.END}
     assert sorted(p.name for p in paths) == ["GLD.csv", "SPY.csv", "TLT.csv", "USO.csv"]
     assert (tmp_path / "raw" / "RETRIEVED.txt").exists()
 

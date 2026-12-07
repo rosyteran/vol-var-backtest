@@ -10,6 +10,7 @@ import yfinance as yf
 from volvar.data import TICKERS
 
 START = "2006-04-10"
+END = "2026-12-05"  # exclusive: last trading day kept is 2026-12-04
 TOL = 1e-9
 COLUMNS = ["open", "high", "low", "close", "volume"]
 
@@ -35,9 +36,7 @@ def fetch_all(raw: Path) -> list[Path]:
     raw.mkdir(parents=True, exist_ok=True)
     paths = []
     for ticker in TICKERS:
-        df = yf.download(
-            ticker, start=START, end=date.today().isoformat(), auto_adjust=True, progress=False, multi_level_index=False
-        )
+        df = yf.download(ticker, start=START, end=END, auto_adjust=True, progress=False, multi_level_index=False)
         path = raw / f"{ticker}.csv"
         normalize_download(df, ticker).to_csv(path)
         paths.append(path)

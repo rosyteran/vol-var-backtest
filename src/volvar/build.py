@@ -27,6 +27,11 @@ def clustering_table(returns: dict[str, pd.Series], lags: tuple[int, ...] = (1, 
 def build_all(raw: Path, results: Path, charts: Path) -> list[Path]:
     results.mkdir(parents=True, exist_ok=True)
     prices = {t: load_prices(raw, t) for t in TICKERS}
+    first = prices[TICKERS[0]].index
+    for t, p in prices.items():
+        if not p.index.equals(first):
+            bad = first.symmetric_difference(p.index).min().date()
+            raise ValueError(f"{t} dates differ from {TICKERS[0]}; first differing date {bad}")
     rv = pd.DataFrame({t: realized_variance(p) for t, p in prices.items()}).dropna()  # common dates
     rv_path = results / "realized_variance.csv"
     rv.to_csv(rv_path)

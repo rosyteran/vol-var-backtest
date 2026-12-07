@@ -36,3 +36,17 @@ def test_build_all_writes_every_output(tmp_path):
     assert len(paths) == 5 and all(p.exists() for p in paths)
     rv = pd.read_csv(results / "realized_variance.csv", index_col="date")
     assert rv.shape == (59, 4)
+
+
+def test_build_all_rejects_mismatched_ticker_dates(tmp_path):
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    for i, ticker in enumerate(TICKERS):
+        df = write_synthetic(raw, i)
+        if ticker == "GLD":
+            df = df.drop(df.index[10])
+        df.to_csv(raw / f"{ticker}.csv")
+    (raw / "RETRIEVED.txt").write_text("2026-12-04\n")
+    missing = str(write_synthetic(raw, 0).index[10].date())
+    with pytest.raises(ValueError, match=missing):
+        build_all(raw, tmp_path / "results", tmp_path / "charts")
