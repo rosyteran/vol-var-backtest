@@ -1,8 +1,10 @@
 import hashlib
+from datetime import date
 
 import pandas as pd
 import pytest
 
+from volvar import fetch
 from volvar.fetch import normalize_download, write_checksums
 
 
@@ -17,14 +19,38 @@ def test_normalize_flattens_two_level_columns():
     assert out.index.name == "date"
 
 
+def _one_row(**kw):
+    row = {"Open": 9.0, "High": 11.0, "Low": 9.0, "Close": 11.0, "Volume": 1} | kw
+    return normalize_download(pd.DataFrame(row, index=pd.DatetimeIndex(["2024-01-02"])), "SPY")
+
+
 def test_normalize_repairs_float_noise_in_high_low():
-    df = pd.DataFrame(
-        {"Open": [9.0], "High": [11.0 - 1e-14], "Low": [9.0 + 2e-14], "Close": [11.0], "Volume": [1]},
-        index=pd.DatetimeIndex(["2024-01-02"]),
-    )
-    out = normalize_download(df, "SPY")
-    assert out.loc["2024-01-02", "high"] == 11.0
-    assert out.loc["2024-01-02", "low"] == 9.0
+    out = _one_row(High=11.0 - 1e-14, Low=9.0 + 2e-14)
+    assert out["high"].iloc[0] == 11.0
+    assert out["low"].iloc[0] == 9.0
+
+
+def test_normalize_leaves_large_gaps_and_nan():
+    assert _one_row(High=10.45)["high"].iloc[0] == 10.45  # 5% below close
+    assert pd.isna(_one_row(High=float("nan"))["high"].iloc[0])
+    assert pd.isna(_one_row(Low=float("nan"))["low"].iloc[0])
+
+
+def test_fetch_all_excludes_today_and_writes_files(tmp_path, monkeypatch):
+    calls = []
+
+    def fake(ticker, **kw):
+        calls.append(kw)
+        return pd.DataFrame(
+            {c: [1.0] for c in ["Open", "High", "Low", "Close", "Volume"]},
+            index=pd.DatetimeIndex(["2024-01-02"]),
+        )
+
+    monkeypatch.setattr(fetch.yf, "download", fake)
+    paths = fetch.fetch_all(tmp_path / "raw")
+    assert {k["end"] for k in calls} == {date.today().isoformat()}
+    assert sorted(p.name for p in paths) == ["GLD.csv", "SPY.csv", "TLT.csv", "USO.csv"]
+    assert (tmp_path / "raw" / "RETRIEVED.txt").exists()
 
 
 def test_normalize_rejects_empty_download():

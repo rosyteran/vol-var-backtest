@@ -10,6 +10,7 @@ import yfinance as yf
 from volvar.data import TICKERS
 
 START = "2006-04-10"
+TOL = 1e-9
 COLUMNS = ["open", "high", "low", "close", "volume"]
 
 
@@ -23,8 +24,10 @@ def normalize_download(df: pd.DataFrame, ticker: str) -> pd.DataFrame:
     df.index.name = "date"
     df = df[COLUMNS].copy()
     # Dividend adjustment leaves ~1e-14 float noise, e.g. high a hair under close.
-    df["high"] = df[["open", "high", "close"]].max(axis=1)
-    df["low"] = df[["open", "low", "close"]].min(axis=1)
+    # Repair only gaps within TOL; larger ones stay so load_prices rejects them. NaN stays NaN.
+    top, bot = df[["open", "close"]].max(axis=1), df[["open", "close"]].min(axis=1)
+    df["high"] = df["high"].mask((df["high"] < top) & (top - df["high"] <= TOL * top), top)
+    df["low"] = df["low"].mask((df["low"] > bot) & (df["low"] - bot <= TOL * bot), bot)
     return df
 
 
@@ -33,7 +36,7 @@ def fetch_all(raw: Path) -> list[Path]:
     paths = []
     for ticker in TICKERS:
         df = yf.download(
-            ticker, start=START, auto_adjust=True, progress=False, multi_level_index=False
+            ticker, start=START, end=date.today().isoformat(), auto_adjust=True, progress=False, multi_level_index=False
         )
         path = raw / f"{ticker}.csv"
         normalize_download(df, ticker).to_csv(path)
