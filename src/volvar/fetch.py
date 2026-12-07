@@ -21,7 +21,11 @@ def normalize_download(df: pd.DataFrame, ticker: str) -> pd.DataFrame:
         df.columns = df.columns.get_level_values(0)
     df.columns = [str(c).lower() for c in df.columns]
     df.index.name = "date"
-    return df[COLUMNS]
+    df = df[COLUMNS].copy()
+    # Dividend adjustment leaves ~1e-14 float noise, e.g. high a hair under close.
+    df["high"] = df[["open", "high", "close"]].max(axis=1)
+    df["low"] = df[["open", "low", "close"]].min(axis=1)
+    return df
 
 
 def fetch_all(raw: Path) -> list[Path]:

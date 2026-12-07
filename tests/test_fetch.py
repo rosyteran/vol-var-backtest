@@ -17,6 +17,16 @@ def test_normalize_flattens_two_level_columns():
     assert out.index.name == "date"
 
 
+def test_normalize_repairs_float_noise_in_high_low():
+    df = pd.DataFrame(
+        {"Open": [9.0], "High": [11.0 - 1e-14], "Low": [9.0 + 2e-14], "Close": [11.0], "Volume": [1]},
+        index=pd.DatetimeIndex(["2024-01-02"]),
+    )
+    out = normalize_download(df, "SPY")
+    assert out.loc["2024-01-02", "high"] == 11.0
+    assert out.loc["2024-01-02", "low"] == 9.0
+
+
 def test_normalize_rejects_empty_download():
     with pytest.raises(ValueError, match="no rows for USO"):
         normalize_download(pd.DataFrame(), "USO")
