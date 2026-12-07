@@ -27,7 +27,7 @@ The chart shows 21-day realized volatility, annualized, in percent. Realized var
 
 ## Volatility clusters
 
-Large moves follow large moves. [`results/volatility_clustering.csv`](results/volatility_clustering.csv) shows this as autocorrelation. Daily returns are close to uncorrelated from one day to the next (SPY at lag 1: -0.10, weakly negative). Squared returns are not: at lag 1 they are 0.27 for SPY, 0.38 for TLT, 0.13 for GLD and 0.26 for USO. At lag 21 (about one trading month) they are still positive: 0.15, 0.07, 0.10 and 0.09. This persistence is what volatility models try to exploit. It does not yet say how well any model does it.
+Large moves follow large moves. [`results/volatility_clustering.csv`](results/volatility_clustering.csv) shows this as autocorrelation. Daily returns are only weakly autocorrelated from one day to the next (SPY at lag 1: -0.10). Squared returns are far more persistent: at lag 1 they are 0.27 for SPY, 0.38 for TLT, 0.13 for GLD and 0.26 for USO. At lag 21 (about one trading month) they are still positive: 0.15, 0.07, 0.10 and 0.09. This persistence is what volatility models try to exploit. It does not yet say how well any model does it.
 
 ## Data
 
