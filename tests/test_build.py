@@ -1,0 +1,38 @@
+import numpy as np
+import pandas as pd
+import pytest
+
+from volvar.build import build_all, clustering_table
+from volvar.data import TICKERS
+
+
+def test_clustering_table_sign():
+    returns = pd.Series([1.0, -1.0] * 50)
+    table = clustering_table({"X": returns})
+    lag1 = table[table["lag"] == 1].iloc[0]
+    assert lag1["acf_returns"] == pytest.approx(-1.0, abs=1e-9)
+    assert list(table.columns) == ["ticker", "lag", "acf_returns", "acf_squared_returns"]
+
+
+def write_synthetic(raw, seed):
+    rng = np.random.default_rng(seed)
+    dates = pd.bdate_range("2020-01-01", periods=60, name="date")
+    close = 100 * np.exp(np.cumsum(rng.normal(0, 0.01, 60)))
+    open_ = close * np.exp(rng.normal(0, 0.003, 60))
+    high = np.maximum(open_, close) * np.exp(rng.uniform(0.001, 0.005, 60))
+    low = np.minimum(open_, close) * np.exp(-rng.uniform(0.001, 0.005, 60))
+    return pd.DataFrame({"open": open_, "high": high, "low": low, "close": close, "volume": 1}, index=dates)
+
+
+def test_build_all_writes_every_output(tmp_path):
+    raw, results, charts = tmp_path / "raw", tmp_path / "results", tmp_path / "charts"
+    raw.mkdir()
+    for i, ticker in enumerate(TICKERS):
+        write_synthetic(raw, i).to_csv(raw / f"{ticker}.csv")
+    (raw / "RETRIEVED.txt").write_text("2026-12-04\n")
+
+    paths = build_all(raw, results, charts)
+
+    assert len(paths) == 5 and all(p.exists() for p in paths)
+    rv = pd.read_csv(results / "realized_variance.csv", index_col="date")
+    assert rv.shape == (59, 4)
