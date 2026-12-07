@@ -20,14 +20,14 @@ uv run pytest       # run the tests (offline, synthetic data only)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="charts/01-realized-volatility-dark.png">
-  <img alt="Line chart of the realized volatility of SPY, TLT, GLD and USO, from 2006 to 2026." src="charts/01-realized-volatility-light.png">
+  <img alt="Four stacked line charts of 21-day realized volatility, annualized percent, 2006 to 2026, for SPY, TLT, GLD and USO. Volatility rises in sharp bursts, largest around 2008 and 2020, then decays." src="charts/01-realized-volatility-light.png">
 </picture>
 
-Realized variance for each day is the overnight squared log return plus the Garman-Klass estimate from that day's open, high, low and close. The table is [`results/realized_variance.csv`](results/realized_variance.csv). Prices are adjusted for splits and dividends. Data from 2006-04-11 (USO's first day with a prior close) to 2026-12-04.
+The chart shows 21-day realized volatility, annualized, in percent. Realized variance for each day is the overnight squared log return plus the Garman-Klass estimate from that day's open, high, low and close. The table is [`results/realized_variance.csv`](results/realized_variance.csv). Prices are adjusted for splits and dividends. Data from 2006-04-11 (USO's first day with a prior close) to 2026-12-04.
 
 ## Volatility clusters
 
-Large moves follow large moves. [`results/volatility_clustering.csv`](results/volatility_clustering.csv) shows this as autocorrelation. Daily returns are almost uncorrelated from one day to the next (SPY at lag 1: -0.10). Squared returns are not: at lag 1 they are 0.27 for SPY, 0.38 for TLT, 0.13 for GLD and 0.26 for USO. At lag 21 (about one trading month) they are still positive: 0.15, 0.07, 0.10 and 0.09. This is why volatility can be forecast at all. It does not yet say how well any model does it.
+Large moves follow large moves. [`results/volatility_clustering.csv`](results/volatility_clustering.csv) shows this as autocorrelation. Daily returns are close to uncorrelated from one day to the next (SPY at lag 1: -0.10, weakly negative). Squared returns are not: at lag 1 they are 0.27 for SPY, 0.38 for TLT, 0.13 for GLD and 0.26 for USO. At lag 21 (about one trading month) they are still positive: 0.15, 0.07, 0.10 and 0.09. This persistence is what volatility models try to exploit. It does not yet say how well any model does it.
 
 ## Data
 
