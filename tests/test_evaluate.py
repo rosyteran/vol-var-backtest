@@ -88,3 +88,30 @@ def test_dm_constant_d_is_nan_without_warning(c):
 
 def test_holm_keeps_nan_in_place():
     np.testing.assert_allclose(holm([0.01, np.nan, 0.04]), [0.03, np.nan, 0.08])
+
+
+def test_dm_newey_west_lag1_hand_value():
+    # d = [1,3,2,5,4], mean 3, dc = [-2,0,-1,2,1]; n = 5
+    # gamma0 = 10/5 = 2; gamma1 = (0 + 0 - 2 + 2)/5 = 0; S = 2; stat = 3 / sqrt(2/5)
+    stat, p = diebold_mariano(pd.Series([1.0, 3, 2, 5, 4]), pd.Series([0.0] * 5), lag=1)
+    assert stat == pytest.approx(3 / np.sqrt(2 / 5), abs=1e-12)
+    assert 0 < p < 1
+
+
+def test_qlike_rejects_nan():
+    ok = pd.Series([1.0, 2.0])
+    with pytest.raises(ValueError, match="rv contains NaN"):
+        qlike(pd.Series([1.0, np.nan]), ok)
+    with pytest.raises(ValueError, match="forecast contains NaN"):
+        qlike(ok, pd.Series([np.nan, 1.0]))
+
+
+def test_dm_newey_west_lag1_nonzero_autocovariance():
+    # d = [1,2,4,3,6]: gamma1 != 0, so this fails if the lag term is dropped
+    d = np.array([1.0, 2, 4, 3, 6])
+    dc = d - d.mean()
+    g0, g1 = dc @ dc / 5, dc[1:] @ dc[:-1] / 5
+    expected = d.mean() / np.sqrt((g0 + 2 * 0.5 * g1) / 5)
+    stat, _ = diebold_mariano(pd.Series(d), pd.Series([0.0] * 5), lag=1)
+    assert stat == pytest.approx(expected, abs=1e-12)
+    assert g1 != 0

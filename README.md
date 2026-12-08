@@ -1,6 +1,6 @@
 # Volatility forecasting and Value at Risk backtest
 
-Do [GARCH](https://en.wikipedia.org/wiki/Autoregressive_conditional_heteroskedasticity) and other volatility models beat EWMA, the industry-standard RiskMetrics forecast, at predicting tomorrow's risk for stocks, bonds, gold and oil? The test is set out below, before any result exists.
+Do [GARCH](https://en.wikipedia.org/wiki/Autoregressive_conditional_heteroskedasticity) and other volatility models beat EWMA, the industry-standard RiskMetrics forecast, at predicting tomorrow's risk for stocks, bonds, gold and oil? The test was set out before any result existed.
 
 **Status:** M1 of 6: rolling and EWMA forecasts. GARCH, HAR and Value at Risk are not built yet, so this README makes no claim about them. Data retrieved 2026-12-07. The sample ends on 2026-12-04 (pinned in code).
 
@@ -27,7 +27,7 @@ Large moves follow large moves. [`results/volatility_clustering.csv`](results/vo
 
 ## Forecasts so far
 
-Two baselines forecast each day's variance one day ahead, from data before that day only. The first forecast is the 501st trading day. *Rolling* is the mean of the last 20 days of squared returns. *EWMA* is the RiskMetrics exponentially weighted average with decay 0.94. Both assume a zero mean return. The forecasts are in [`results/forecasts.csv`](results/forecasts.csv).
+Two baselines forecast each day's variance one day ahead, from data before that day only. The first forecast is for 2008-04-08, after 500 days of history. *Rolling* is the mean of the last 20 days of squared returns. *EWMA* is the RiskMetrics exponentially weighted average with decay 0.94. Both assume a zero mean return. The forecasts are in [`results/forecasts.csv`](results/forecasts.csv).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="charts/02-forecast-vs-realized-dark.png">
@@ -43,7 +43,7 @@ Forecasts are scored with QLIKE, a loss where a lower mean means forecasts close
 | GLD | 0.546 | 0.507 |
 | USO | 0.455 | 0.411 |
 
-EWMA has the lower mean QLIKE for all four assets. This is interim. [`results/diebold_mariano.csv`](results/diebold_mariano.csv) holds rolling against EWMA only, a family of 4 Diebold-Mariano tests with Holm correction, and its Holm-corrected p-values are all below 0.00001. The primary family is 12 tests (rolling, GARCH and HAR, each against EWMA), which arrives in M3. Nothing is concluded until then.
+EWMA has the lower mean QLIKE for all four assets. This is interim. [`results/diebold_mariano.csv`](results/diebold_mariano.csv) holds rolling against EWMA only, a family of 4 Diebold-Mariano tests with Holm correction. They use QLIKE over the full out-of-sample period, with Newey-West (Bartlett, lag 9) standard errors. Positive statistics mean rolling has the higher loss. All four Holm-corrected p-values are below 0.00001. The primary family is 12 tests (rolling, GARCH and HAR, each against EWMA), which arrives in M3. Nothing is concluded until then.
 
 ## Run it
 
@@ -51,7 +51,7 @@ Needs Python 3.12 or newer and [uv](https://docs.astral.sh/uv/).
 
 ```bash
 git clone https://github.com/rosyteran/vol-var-backtest && cd vol-var-backtest
-uv run volvar all   # download the prices, build the tables, draw the chart
+uv run volvar all   # download the prices, build the tables, draw the charts
 uv run pytest       # run the tests (offline, synthetic data only)
 ```
 

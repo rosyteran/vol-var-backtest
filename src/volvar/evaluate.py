@@ -11,6 +11,10 @@ SPLIT = pd.Timestamp("2020-04-01")
 
 
 def qlike(rv: pd.Series, f: pd.Series) -> pd.Series:
+    if rv.isna().any():
+        raise ValueError("qlike: rv contains NaN")
+    if f.isna().any():
+        raise ValueError("qlike: forecast contains NaN")
     if (rv <= 0).any():
         raise ValueError("qlike needs rv > 0")
     if (f <= 0).any():
