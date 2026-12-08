@@ -11,6 +11,8 @@ Do [GARCH](https://en.wikipedia.org/wiki/Autoregressive_conditional_heteroskedas
 
 The chart shows 21-day realized volatility, annualized, in percent. Realized variance for each day is the overnight squared log return plus the Garman-Klass estimate from that day's open, high, low and close. The table is [`results/realized_variance.csv`](results/realized_variance.csv). Prices are adjusted for splits and dividends. Data from 2006-04-11 (USO's first day with a prior close) to 2026-12-04.
 
+Explore the data interactively, in [English](https://rosyteran.github.io/vol-var-backtest/) or [Spanish](https://rosyteran.github.io/vol-var-backtest/es/): pick assets, change the averaging window and zoom into any period.
+
 ## What this tests
 
 [Value at Risk](https://en.wikipedia.org/wiki/Value_at_risk) (VaR) is the daily loss an asset should exceed only on a set share of days, such as 1 day in 100. A VaR backtest counts how often real losses broke that limit.
