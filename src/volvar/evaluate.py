@@ -22,6 +22,23 @@ def qlike(rv: pd.Series, f: pd.Series) -> pd.Series:
     return rv / f - np.log(rv / f) - 1
 
 
+def qlike_shifted(y: pd.Series, f: pd.Series) -> pd.Series:
+    """y/f + ln f, defined at y = 0 (f must be > 0).
+
+    QLIKE is y/f - ln(y/f) - 1 = (y/f + ln f) - ln y - 1, so the two differ only by
+    a term that depends on y alone. Within one target they rank models identically,
+    and loss differences between models are equal. Use it when y can be zero, as
+    with squared returns.
+    """
+    if y.isna().any() or f.isna().any():
+        raise ValueError("qlike_shifted: NaN in target or forecast")
+    if (y < 0).any():
+        raise ValueError("qlike_shifted needs y >= 0")
+    if (f <= 0).any():
+        raise ValueError("qlike_shifted needs forecast > 0")
+    return y / f + np.log(f)
+
+
 def mse(rv: pd.Series, f: pd.Series) -> pd.Series:
     return (rv - f) ** 2
 
@@ -53,23 +70,24 @@ def holm(pvalues: Sequence[float]) -> np.ndarray:
     return out
 
 
-def _losses(rv: pd.DataFrame, forecasts: pd.DataFrame) -> pd.DataFrame:
-    """Per (date, ticker, model) losses, aligned on date and ticker."""
+def _losses(rv: pd.DataFrame, forecasts: pd.DataFrame, loss=qlike, loss_name: str = "qlike") -> pd.DataFrame:
+    """Per (date, ticker, model) losses, aligned on date and ticker. rv is the wide target."""
     long = rv.rename_axis("date").stack().rename("rv").reset_index(name="rv")
     long.columns = ["date", "ticker", "rv"]
     df = forecasts.merge(long, on=["date", "ticker"], how="inner")
-    df["qlike"] = qlike(df["rv"], df["forecast"])
+    df[loss_name] = loss(df["rv"], df["forecast"])
     df["mse"] = mse(df["rv"], df["forecast"])
     return df
 
 
-def loss_table(rv: pd.DataFrame, forecasts: pd.DataFrame) -> pd.DataFrame:
-    df = _losses(rv, forecasts)
+def loss_table(rv: pd.DataFrame, forecasts: pd.DataFrame, loss=qlike, loss_name: str = "qlike") -> pd.DataFrame:
+    """Mean loss and MSE by period. rv is the wide target; pass loss=qlike_shifted for targets that can be 0."""
+    df = _losses(rv, forecasts, loss, loss_name)
     rows = []
 
     def add(ticker, model, period, sub):
         if len(sub):
-            rows.append((ticker, model, period, len(sub), sub["qlike"].mean(), sub["mse"].mean()))
+            rows.append((ticker, model, period, len(sub), sub[loss_name].mean(), sub["mse"].mean()))
 
     for (ticker, model), g in df.groupby(["ticker", "model"], sort=False):
         add(ticker, model, "full", g)
@@ -81,7 +99,7 @@ def loss_table(rv: pd.DataFrame, forecasts: pd.DataFrame) -> pd.DataFrame:
     for model, g in df.groupby("model", sort=False):
         add("all", model, "full", g)
         add("all_ex_uso", model, "full", g[g["ticker"] != "USO"])
-    return pd.DataFrame(rows, columns=["ticker", "model", "period", "n", "qlike", "mse"])
+    return pd.DataFrame(rows, columns=["ticker", "model", "period", "n", loss_name, "mse"])
 
 
 def dm_table(rv: pd.DataFrame, forecasts: pd.DataFrame, models: Sequence[str], vs: str = "ewma") -> pd.DataFrame:

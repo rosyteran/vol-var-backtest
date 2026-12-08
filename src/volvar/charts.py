@@ -73,3 +73,44 @@ def forecast_chart(rv: pd.DataFrame, forecasts: pd.DataFrame, model: str, retrie
             plt.close(fig)
         paths.append(path)
     return paths
+
+
+def qlike_chart(losses: pd.DataFrame, dm: pd.DataFrame, retrieved: str, charts: Path) -> list[Path]:
+    """Chart 03: mean QLIKE of each model relative to EWMA, per asset, full period."""
+    full = losses[losses["period"] == "full"].pivot(index="ticker", columns="model", values="qlike")
+    models = ["rolling", "garch", "har"]
+    rel = 100 * (full[models].div(full["ewma"], axis=0) - 1)
+    rel = rel.loc[[t for t in ("SPY", "TLT", "GLD", "USO") if t in rel.index]]
+    sig = {(r.ticker, r.model) for r in dm.itertuples() if r.p_holm < 0.05}
+    names = {"rolling": "Rolling", "garch": "GARCH", "har": "HAR"}
+    width = 0.26
+    paths = []
+    for theme in THEMES:
+        with themed(theme):
+            fig, ax = plt.subplots(figsize=(10, 5.6), dpi=100)
+            fig.subplots_adjust(left=0.08, right=0.96, top=0.74, bottom=0.17)
+            fig.text(0.08, 0.93, "Against EWMA, the other models' QLIKE differs by asset", fontsize=16, fontweight="bold", color=theme.text)
+            subtitle = "Below zero: lower QLIKE than EWMA. Holm-corrected p-values in results/diebold_mariano.csv"
+            fig.text(0.08, 0.875, subtitle, fontsize=11, color=theme.text_secondary)
+            fig.text(0.08, 0.075, "* Holm-corrected p < 0.05 against EWMA (QLIKE, full period)", fontsize=9, color=theme.text_secondary)
+            fig.text(0.08, 0.03, f"Source: {SOURCE}, retrieved {retrieved}", fontsize=9, color=theme.text_secondary)
+            bars = []
+            for i, m in enumerate(models):
+                x = np.arange(len(rel)) + (i - 1) * width
+                b = ax.bar(x, rel[m], width * 0.92, color=theme.series[i], zorder=3)
+                bars.append(b)
+                for xi, ticker, v in zip(x, rel.index, rel[m]):
+                    label = f"{v:+.1f}" + ("*" if (ticker, m) in sig else "")
+                    ax.annotate(label, (xi, v), xytext=(0, 4 if v >= 0 else -4), textcoords="offset points",
+                                ha="center", va="bottom" if v >= 0 else "top", fontsize=9, color=theme.text)
+            ax.axhline(0, color=theme.text_secondary, linewidth=1, zorder=4)
+            ax.set_xticks(np.arange(len(rel)), list(rel.index))
+            ax.margins(y=0.12)
+            ax.set_ylabel("% difference in mean QLIKE vs EWMA")
+            fig.legend(bars, [names[m] for m in models], loc="upper left", bbox_to_anchor=(0.07, 0.855), ncol=3, fontsize=10)
+            path = charts / f"03-qlike-vs-ewma-{theme.name}.png"
+            charts.mkdir(parents=True, exist_ok=True)
+            fig.savefig(path)
+            plt.close(fig)
+        paths.append(path)
+    return paths

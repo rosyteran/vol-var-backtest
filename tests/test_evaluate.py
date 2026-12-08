@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from volvar.evaluate import diebold_mariano, dm_table, holm, loss_table, mse, qlike
+from volvar.evaluate import diebold_mariano, dm_table, holm, loss_table, mse, qlike, qlike_shifted
 
 
 def test_qlike_zero_when_perfect():
@@ -115,3 +115,25 @@ def test_dm_newey_west_lag1_nonzero_autocovariance():
     stat, _ = diebold_mariano(pd.Series(d), pd.Series([0.0] * 5), lag=1)
     assert stat == pytest.approx(expected, abs=1e-12)
     assert g1 != 0
+
+
+def test_qlike_shifted_hand_value_and_zero_target():
+    # y=2, f=1: 2/1 + ln 1 = 2; y=0, f=e: 0 + 1 = 1
+    out = qlike_shifted(pd.Series([2.0, 0.0]), pd.Series([1.0, np.e]))
+    assert out.tolist() == pytest.approx([2.0, 1.0])
+    with pytest.raises(ValueError, match="forecast"):
+        qlike_shifted(pd.Series([1.0]), pd.Series([0.0]))
+
+
+def test_qlike_shifted_differs_from_qlike_by_function_of_y_only():
+    y, f1, f2 = pd.Series([1.0, 3.0]), pd.Series([2.0, 2.0]), pd.Series([0.5, 4.0])
+    assert (qlike(y, f1) - qlike(y, f2)).tolist() == pytest.approx((qlike_shifted(y, f1) - qlike_shifted(y, f2)).tolist())
+
+
+def test_loss_table_shifted_on_zero_target():
+    idx = pd.bdate_range("2020-01-01", periods=3, name="date")
+    target = pd.DataFrame({"X": [0.0, 1.0, 2.0]}, index=idx)
+    fc = pd.DataFrame({"date": idx, "ticker": "X", "model": "m", "forecast": [1.0, 1.0, 1.0]})
+    out = loss_table(target, fc, qlike_shifted, "qlike_shifted")
+    assert list(out.columns) == ["ticker", "model", "period", "n", "qlike_shifted", "mse"]
+    assert out[(out.ticker == "X") & (out.period == "full")]["qlike_shifted"].iloc[0] == pytest.approx(1.0)

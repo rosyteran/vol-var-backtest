@@ -4,12 +4,13 @@ from pathlib import Path
 
 import pandas as pd
 
-from volvar.charts import forecast_chart, volatility_chart
+from volvar.charts import forecast_chart, qlike_chart, volatility_chart
 from volvar.data import TICKERS, load_prices
-from volvar.evaluate import dm_table, loss_table
+from volvar.evaluate import dm_table, loss_table, qlike_shifted
 from volvar.fetch import write_checksums
 from volvar.forecast import EWMA, Rolling, walk_forward
 from volvar.garch import GARCH
+from volvar.har import HAR
 from volvar.realized import log_returns, realized_variance
 
 
@@ -45,7 +46,7 @@ def build_all(raw: Path, results: Path, charts: Path) -> list[Path]:
 
     parts, garch_params = [], []
     for t in TICKERS:
-        for make in (Rolling, EWMA, GARCH):  # fresh model per ticker
+        for make in (Rolling, EWMA, GARCH, HAR):  # fresh model per ticker
             f, params = walk_forward(returns[t].loc[rv.index], rv[t], make())
             parts.append(f.rename("forecast").reset_index().assign(ticker=t, model=f.name))
             if f.name == "garch":
@@ -58,9 +59,15 @@ def build_all(raw: Path, results: Path, charts: Path) -> list[Path]:
         garch_path, index=False
     )
     losses_path = results / "forecast_losses.csv"
-    loss_table(rv, forecasts).to_csv(losses_path, index=False)
+    losses = loss_table(rv, forecasts)
+    losses.to_csv(losses_path, index=False)
     dm_path = results / "diebold_mariano.csv"
-    dm_table(rv, forecasts, ["rolling", "garch"]).to_csv(dm_path, index=False)
+    dm = dm_table(rv, forecasts, ["rolling", "garch", "har"])  # the primary family: 12 tests
+    dm.to_csv(dm_path, index=False)
+    # robustness: squared returns as the target; they can be 0, so QLIKE is replaced by its shifted form
+    sq = pd.DataFrame({t: returns[t].loc[rv.index] ** 2 for t in TICKERS})
+    sq_path = results / "forecast_losses_sq_returns.csv"
+    loss_table(sq, forecasts, qlike_shifted, "qlike_shifted").to_csv(sq_path, index=False)
 
     checksums_path = write_checksums(raw, results)
     retrieved = (raw / "RETRIEVED.txt").read_text().strip()
@@ -71,7 +78,9 @@ def build_all(raw: Path, results: Path, charts: Path) -> list[Path]:
         garch_path,
         losses_path,
         dm_path,
+        sq_path,
         checksums_path,
         *volatility_chart(rv, retrieved, charts),
         *forecast_chart(rv, forecasts, "ewma", retrieved, charts),
+        *qlike_chart(losses, dm, retrieved, charts),
     ]
