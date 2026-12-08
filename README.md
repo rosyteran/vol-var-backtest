@@ -1,6 +1,6 @@
 # Volatility forecasting and Value at Risk backtest
 
-Do [GARCH](https://en.wikipedia.org/wiki/Autoregressive_conditional_heteroskedasticity) and other volatility models beat EWMA, the industry-standard RiskMetrics forecast, at predicting tomorrow's risk for stocks, bonds, gold and oil? The test was [fixed in the design](docs/design.md) before any result was seen.
+Do [GARCH](https://en.wikipedia.org/wiki/Autoregressive_conditional_heteroskedasticity) and other volatility models beat EWMA, the industry-standard RiskMetrics forecast, at predicting tomorrow's risk for stocks, bonds, gold and oil? The test is set out below, before any result exists.
 
 **Status:** M0 of 6: data and realized volatility. No models are fitted yet, so this README makes no claim about forecasts or Value at Risk. Data retrieved 2026-12-07. The sample ends on 2026-12-04 (pinned in code).
 
@@ -48,7 +48,7 @@ Prices come from Yahoo Finance through [yfinance](https://github.com/ranaroussi/
 
 ## Next
 
-M1 adds rolling and EWMA baselines with a walk-forward test. Later milestones add GARCH, HAR, Value at Risk and coverage tests. Design: [`docs/design.md`](docs/design.md).
+M1 adds rolling and EWMA baselines with a walk-forward test. Later milestones add GARCH, HAR, Value at Risk and coverage tests.
 
 ## License
 
