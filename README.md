@@ -79,7 +79,7 @@ Each volatility forecast becomes a 1-day Value at Risk (VaR) for the same day, m
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="charts/04-var-exceedances-dark.png">
-  <img alt="Four stacked line charts, 2009 to 2026, of the number of 99% VaR exceedances in the last 250 days for EWMA with t tails, GARCH with t tails and historical simulation, for SPY, TLT, GLD and USO, with dashed lines at 5 (yellow zone) and 10 (red zone). GARCH never exceeds 8. EWMA reaches 10 or more for SPY and USO, and historical simulation for SPY, TLT and USO, around 2009, 2015, 2020 and 2022." src="charts/04-var-exceedances-light.png">
+  <img alt="Four stacked line charts, 2009 to 2026, of the number of 99% VaR exceedances in the last 250 days for EWMA with t tails, GARCH with t tails and historical simulation, for SPY, TLT, GLD and USO, with dashed lines at 5 (yellow zone) and 10 (red zone). GARCH never exceeds 8. EWMA reaches 10 or more for SPY (2020 to 2021) and USO (2013). Historical simulation does for SPY (2009, 2022 to 2023 and 2025), TLT (2020) and USO (2009 and 2014 to 2015)." src="charts/04-var-exceedances-light.png">
 </picture>
 
 The chart counts 99% VaR hits in the last 250 days. About 2.5 are expected. The Basel traffic light calls 0 to 4 green, 5 to 9 yellow and 10 or more red. The table gives each t-tail model and historical simulation at 99%, over the full out-of-sample period. CC is the conditional-coverage test, which combines Kupiec's test of the hit frequency with Christoffersen's test that hits do not cluster.
@@ -107,7 +107,7 @@ The chart counts 99% VaR hits in the last 250 days. About 2.5 are expected. The 
 | USO | HAR | 64 of 4,696 | 1.36% | 0.018 | 0.060 |
 | USO | Historical sim. | 74 of 4,696 | 1.58% | <0.001 | <0.001 |
 
-The Kupiec, Christoffersen and CC p-values are per-test diagnostics, not corrected for multiple testing, and this table alone holds 20 Kupiec and 20 CC tests. They are likelihood-ratio tests on the hit series, so they need no HAC standard error. "Rejected at 5%" below means p under 0.05. "Not rejected" means the test found no departure from the nominal rate, which with about 47 expected hits is weak evidence either way.
+The Kupiec, Christoffersen and CC p-values are per-test diagnostics, not corrected for multiple testing, and this table alone holds 20 Kupiec and 20 CC tests. They are likelihood-ratio tests on the hit series, so they need no HAC standard error. "Rejected at 5%" below means p under 0.05. "Not rejected" means the test did not detect a departure from the nominal rate at 5%, which with about 47 expected hits is weak evidence either way. The Christoffersen and CC p-values use the chi-square approximation, which is rough when there are few consecutive hits.
 
 Against the nominal 1%, hit rates for these 20 rows run from 0.94% to 2.32%. Kupiec rejects 14 of the 20 at 5%, and CC rejects 13. With normal tails the rates are higher still, 1.28% to 2.77% across 16 rows, and Kupiec rejects 15 of the 16. At 95% (nominal 5%), the same 20 rows run from 5.09% to 7.05%, Kupiec rejects 12 and CC rejects 11.
 
@@ -138,7 +138,7 @@ The results above are mostly failures to hit the stated rate, so this section is
 | USO | Historical sim. | 2009-04-02 | 2009-09-24 | 122 | 14 |
 | USO | Historical sim. | 2014-12-15 | 2015-12-03 | 245 | 15 |
 
-EWMA (t) is red for SPY and USO only, Rolling (t) for SPY, GLD and USO, and historical simulation for SPY, TLT and USO. The longest are USO historical simulation (245 days, from 2014-12-15) and SPY Rolling (t) (252 days, from 2020-02-25). The 2009 stretches begin on 2009-04-02, the first date with a full 250-day window, so they cover the 2008 days at the start of the sample. GLD is red only for Rolling (t).
+EWMA (t) is red for SPY and USO only, Rolling (t) for SPY, GLD and USO, and historical simulation for SPY, TLT and USO. The longest are USO historical simulation (245 days, from 2014-12-15) and SPY Rolling (t) (252 days, from 2020-02-25). The two 2009 stretches (SPY and USO historical simulation) are already red on 2009-04-02, the first date with a full 250-day window. The hits behind them fall in the 2008 crisis, so the true start is earlier than the table shows: the count since the sample began had reached 10 by 2008-11-19 for SPY and 2008-12-04 for USO. GLD is red only for Rolling (t).
 
 **USO before and after April 2020.** USO has a structural break (see Limitations), so its 99% rows are split at 2020-04-01: 3,017 days before and 1,679 from that date, with 30.17 and 16.79 hits expected.
 
@@ -183,6 +183,7 @@ Prices come from Yahoo Finance through [yfinance](https://github.com/ranaroussi/
 - Squared returns are one noisy draw per day, so the robustness check is a rough guide.
 - GARCH persistence (alpha + beta) reaches 0.9999 or more, at arch's limit of 1, in some refits (83 of 224 for SPY, 27 for TLT, 3 for USO and none for GLD), so the fitted model is close to integrated GARCH. This matters most for multi-day horizons, not for the 1-day forecasts here.
 - VaR assumes zero mean daily return, like the forecasts. The HAR information advantage above carries over to HAR's VaR.
+- The t quantile uses a fitted ν ([`results/var_nu.csv`](results/var_nu.csv)). Where ν reaches the top of its search range (200 for the rolling, EWMA and HAR fits; arch allows up to 500 for GARCH), the t VaR is effectively the normal VaR. USO GARCH ν is above 100 in 33 of 224 refits (2008-04-08 to 2011-02-04), and USO EWMA ν is at the 200 limit at its first three refits (2008-04-08 to 2008-06-06). The first 12 EWMA refits (through 2009-03-09) have fewer than 250 standardized values, so there ν is fitted on returns scaled by their own root mean square.
 - The clustering table uses the whole sample. It describes the data, not a forecast.
 
 ## Next

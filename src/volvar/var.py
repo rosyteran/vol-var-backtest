@@ -63,6 +63,8 @@ def var_series(sigma2: pd.Series, level: float, dist: str, nu: pd.Series | None 
 
 def historical_var(returns: pd.Series, level: float, window: int = 250, first: int = 500) -> pd.Series:
     """250-day historical simulation: minus the (1 - level) quantile of the previous `window` returns."""
+    if first < window:
+        raise ValueError(f"first ({first}) must be at least window ({window}): the quantile needs a full window")
     r = returns.to_numpy()
     wins = np.lib.stride_tricks.sliding_window_view(r, window)  # wins[j] = r[j : j + window]
     values = [-np.quantile(wins[i - window], 1 - level) for i in range(first, len(r))]

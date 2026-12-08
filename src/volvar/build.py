@@ -32,15 +32,16 @@ def clustering_table(returns: dict[str, pd.Series], lags: tuple[int, ...] = (1, 
     return pd.DataFrame(rows, columns=["ticker", "lag", "acf_returns", "acf_squared_returns"])
 
 
-def var_tables(returns: pd.Series, rv: pd.Series, fits: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """VaR backtest rows and 99% traffic-light rows for one ticker.
+def var_tables(returns: pd.Series, rv: pd.Series, fits: dict) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """VaR backtest rows, 99% traffic-light rows and the fitted nu at each refit, for one ticker.
 
     fits maps model name to (model, forecasts, params). A hit on day t is return_t < -VaR_t.
     """
     ticker = returns.name
-    var = {}  # (model, dist, level) -> VaR series
+    var, nus = {}, []  # var: (model, dist, level) -> VaR series
     for name, (model, f, params) in fits.items():
         nu = model_nu(returns, rv, model, params)
+        nus.append(nu.rename_axis("date").reset_index().assign(ticker=ticker, model=name))
         for dist in ("normal", "t"):
             for level in LEVELS:
                 var[name, dist, level] = var_series(f, level, dist, nu)
@@ -50,6 +51,9 @@ def var_tables(returns: pd.Series, rv: pd.Series, fits: dict) -> tuple[pd.DataFr
     for key, v in var.items():
         if not v.index.equals(index):
             raise ValueError(f"{ticker} {key}: VaR dates differ from the other models")
+    for key, v in var.items():
+        if v.isna().any():
+            raise ValueError(f"{ticker} {key}: VaR contains NaN")
     r = returns.loc[index]
     rows, lights = [], []
     for (name, dist, level), v in var.items():
@@ -64,11 +68,11 @@ def var_tables(returns: pd.Series, rv: pd.Series, fits: dict) -> tuple[pd.DataFr
                 continue
             p = 1 - level
             rows.append(
-                (ticker, name, dist, level, period, len(h), int(h.sum()), len(h) * p,
+                (ticker, name, dist, level, period, len(h), int(h.sum()), round(len(h) * p, 4),
                  kupiec(h.to_numpy(), p)[1], christoffersen(h.to_numpy())[1], conditional_coverage(h.to_numpy(), p)[1])
             )
     cols = ["ticker", "model", "dist", "level", "period", "n", "exceedances", "expected", "kupiec_p", "ind_p", "cc_p"]
-    return pd.DataFrame(rows, columns=cols), pd.concat(lights)[["date", "ticker", "model", "dist", "exceedances", "zone"]]
+    return pd.DataFrame(rows, columns=cols), pd.concat(lights)[["date", "ticker", "model", "dist", "exceedances", "zone"]], pd.concat(nus)[["date", "ticker", "model", "nu"]]
 
 
 def build_all(raw: Path, results: Path, charts: Path) -> list[Path]:
@@ -87,7 +91,7 @@ def build_all(raw: Path, results: Path, charts: Path) -> list[Path]:
     returns = {t: log_returns(p["close"]) for t, p in prices.items()}
     clustering_table(returns).to_csv(clustering_path, index=False)
 
-    parts, garch_params, var_parts, light_parts = [], [], [], []
+    parts, garch_params, var_parts, light_parts, nu_parts = [], [], [], [], []
     for t in TICKERS:
         fits = {}
         for make in (Rolling, EWMA, GARCH, HAR):  # fresh model per ticker
@@ -97,9 +101,10 @@ def build_all(raw: Path, results: Path, charts: Path) -> list[Path]:
             parts.append(f.rename("forecast").reset_index().assign(ticker=t, model=f.name))
             if f.name == "garch":
                 garch_params.append(params.reset_index().assign(ticker=t))
-        vb, tl = var_tables(returns[t].loc[rv.index].rename(t), rv[t], fits)
+        vb, tl, nu = var_tables(returns[t].loc[rv.index].rename(t), rv[t], fits)
         var_parts.append(vb)
         light_parts.append(tl)
+        nu_parts.append(nu)
     forecasts = pd.concat(parts)[["date", "ticker", "model", "forecast"]].reset_index(drop=True)
     forecasts_path = results / "forecasts.csv"
     forecasts.to_csv(forecasts_path, index=False)
@@ -124,6 +129,9 @@ def build_all(raw: Path, results: Path, charts: Path) -> list[Path]:
     traffic = pd.concat(light_parts)
     traffic.to_csv(light_path, index=False)
 
+    nu_path = results / "var_nu.csv"
+    pd.concat(nu_parts).to_csv(nu_path, index=False)
+
     checksums_path = write_checksums(raw, results)
     retrieved = (raw / "RETRIEVED.txt").read_text().strip()
     return [
@@ -136,6 +144,7 @@ def build_all(raw: Path, results: Path, charts: Path) -> list[Path]:
         sq_path,
         var_path,
         light_path,
+        nu_path,
         checksums_path,
         *volatility_chart(rv, retrieved, charts),
         *forecast_chart(rv, forecasts, "ewma", retrieved, charts),

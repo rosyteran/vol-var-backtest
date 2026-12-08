@@ -46,6 +46,12 @@ def test_historical_var_uses_past_only():
     assert base.iloc[0] == pytest.approx(-np.quantile(r.iloc[250:500], 0.01))
 
 
+def test_historical_var_rejects_first_before_window():
+    r, _ = make(700)
+    with pytest.raises(ValueError, match="at least window"):
+        historical_var(r, 0.99, window=250, first=100)
+
+
 @pytest.mark.parametrize("model", [Rolling(), EWMA(), HAR()])
 def test_in_sample_path_equals_predict_loop(model):
     r, rv = make(600)

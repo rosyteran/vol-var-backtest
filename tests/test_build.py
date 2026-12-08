@@ -34,7 +34,7 @@ def test_build_all_writes_every_output(tmp_path):
 
     paths = build_all(raw, results, charts)
 
-    assert len(paths) == 18 and all(p.exists() for p in paths)
+    assert len(paths) == 19 and all(p.exists() for p in paths)
     cols = {
         "forecasts.csv": ["date", "ticker", "model", "forecast"],
         "forecast_losses.csv": ["ticker", "model", "period", "n", "qlike", "mse"],
@@ -44,6 +44,7 @@ def test_build_all_writes_every_output(tmp_path):
     cols["garch_params.csv"] = ["date", "ticker", "omega", "alpha", "beta", "nu", "converged"]
     cols["var_backtest.csv"] = ["ticker", "model", "dist", "level", "period", "n", "exceedances", "expected", "kupiec_p", "ind_p", "cc_p"]
     cols["traffic_light.csv"] = ["date", "ticker", "model", "dist", "exceedances", "zone"]
+    cols["var_nu.csv"] = ["date", "ticker", "model", "nu"]
     for name, expected in cols.items():
         assert list(pd.read_csv(results / name).columns) == expected
     dm = pd.read_csv(results / "diebold_mariano.csv")
@@ -61,6 +62,9 @@ def test_build_all_writes_every_output(tmp_path):
     assert (full["n"] == 199).all() and np.allclose(full["expected"], full["n"] * (1 - full["level"]))
     assert len(full) == 4 * 9 * 2  # tickers x (4 models x 2 dists + hs) x levels
     assert (full["exceedances"] <= full["n"]).all()
+    nu = pd.read_csv(results / "var_nu.csv")
+    assert set(nu["model"]) == {"rolling", "ewma", "garch", "har"} and nu["nu"].gt(2).all()
+    assert len(nu) == len(pd.read_csv(results / "garch_params.csv")) * 4  # one nu per refit, per model
 
 
 def test_build_all_splits_uso_and_writes_traffic_light(tmp_path):

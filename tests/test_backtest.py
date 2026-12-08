@@ -31,6 +31,17 @@ def test_christoffersen_hand():
     assert p == pytest.approx(0.05482753814965298, abs=1e-9)
 
 
+def test_christoffersen_hand_asymmetric():
+    # Series ends in a hit, so n01 = 3 differs from n10 = 2. Pairs: n00=8, n01=3, n10=2, n11=1 (14 pairs).
+    # pi = 4/14, p01 = 3/11, p11 = 1/3. LR = -2 (ll0 - ll1) with
+    # ll0 = 10 ln(1-pi) + 4 ln(pi), ll1 = 8 ln(1-p01) + 3 ln(p01) + 2 ln(1-p11) + 1 ln(p11);
+    # p = scipy.stats.chi2.sf(LR, 1). Computed apart from the module, with plain pair counts.
+    h = np.array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1])
+    lr, p = christoffersen(h)
+    assert lr == pytest.approx(0.04150586794020583, abs=1e-9)
+    assert p == pytest.approx(0.8385645834540308, abs=1e-9)
+
+
 def test_cc_hand():
     lr, p = conditional_coverage(H20, 0.05)
     assert lr == pytest.approx(12.690039055002568, abs=1e-9)

@@ -122,6 +122,8 @@ def exceedance_chart(traffic: pd.DataFrame, retrieved: str, charts: Path) -> lis
     """Chart 04: rolling 250-day count of 99% VaR exceedances for EWMA (t), GARCH (t) and historical simulation."""
     lines = [("ewma", "t", "EWMA (t)"), ("garch", "t", "GARCH (t)"), ("hs", "empirical", "Historical sim.")]
     t = traffic.assign(date=pd.to_datetime(traffic["date"]))
+    plotted = pd.concat([t[(t["model"] == m) & (t["dist"] == d)] for m, d, _ in lines])
+    top = max(10, plotted["exceedances"].max() if len(plotted) else 0) + 1  # shared by all panels, shows both reference lines
     paths = []
     for theme in THEMES:
         with themed(theme):
@@ -144,7 +146,7 @@ def exceedance_chart(traffic: pd.DataFrame, retrieved: str, charts: Path) -> lis
                                 textcoords="offset points", va="center", fontsize=9, color=theme.text)
                 ax.annotate(ticker, xy=(1, 1), xycoords="axes fraction", xytext=(8, 0), textcoords="offset points", va="top", fontsize=11,
                             fontweight="bold", color=theme.text)
-                ax.set_ylim(0, None)
+                ax.set_ylim(0, top)
             fig.legend(handles, [name for _, _, name in lines], loc="upper left", bbox_to_anchor=(0.07, 0.895),
                        ncol=3, fontsize=10)
             path = charts / f"04-var-exceedances-{theme.name}.png"
