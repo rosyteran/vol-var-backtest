@@ -1,8 +1,12 @@
-# Volatility forecasting and VaR backtest
+# Volatility forecasting and Value at Risk backtest
 
 How well do standard volatility models forecast tomorrow's risk for stocks, bonds, gold and oil, and when does each one fail?
 
+Value at Risk (VaR) is the daily loss an asset should exceed only on a set share of days, such as 1 day in 100. A VaR backtest counts how often real losses broke that limit.
+
 I will answer this with four ETFs (SPY, TLT, GLD, USO), out-of-sample tests and formal comparisons. This first step builds the data and the target the models will be scored against, and shows that the target is worth forecasting.
+
+Most GARCH tutorials fit one model to one stock and plot it. This project fixed its test before seeing any results. Each model will be scored against EWMA, the RiskMetrics industry standard, on forecasts made only with past data. The 12 comparisons (3 models, 4 assets) use Diebold-Mariano tests with a Holm correction. A model will be called better only where the corrected test says so, and where the models fail will get its own section.
 
 **Status:** M0 of 6: data and realized volatility. No models are fitted yet, so this README makes no claim about forecasts or Value at Risk. Data retrieved 2026-12-07. The sample is fixed to end on 2026-12-04 (pinned in code).
 
