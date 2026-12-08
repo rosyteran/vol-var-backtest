@@ -57,3 +57,20 @@ def test_walk_forward_rejects_short_history():
     r, rv = make(500)
     with pytest.raises(ValueError, match="need more than 500 observations"):
         walk_forward(r, rv, Rolling())
+
+
+def test_stub_model_sees_history_up_to_last_refit():
+    class Stub:
+        name = "stub"
+
+        def fit(self, returns, rv):
+            return {"n": len(returns)}
+
+        def predict(self, params, returns, rv):
+            return float(params["n"])
+
+    r, rv = make(600)
+    f, p = walk_forward(r, rv, Stub())
+    assert list(p["n"]) == [500, 521, 542, 563, 584]
+    expected = [500 + 21 * (i // 21) for i in range(100)]
+    assert list(f) == expected

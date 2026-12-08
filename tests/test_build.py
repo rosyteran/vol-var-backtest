@@ -34,14 +34,19 @@ def test_build_all_writes_every_output(tmp_path):
 
     paths = build_all(raw, results, charts)
 
-    assert len(paths) == 10 and all(p.exists() for p in paths)
+    assert len(paths) == 11 and all(p.exists() for p in paths)
     cols = {
         "forecasts.csv": ["date", "ticker", "model", "forecast"],
         "forecast_losses.csv": ["ticker", "model", "period", "n", "qlike", "mse"],
         "diebold_mariano.csv": ["ticker", "model", "vs", "dm_stat", "p_value", "p_holm", "family_size"],
     }
+    cols["garch_params.csv"] = ["date", "ticker", "omega", "alpha", "beta", "nu", "converged"]
     for name, expected in cols.items():
         assert list(pd.read_csv(results / name).columns) == expected
+    dm = pd.read_csv(results / "diebold_mariano.csv")
+    assert len(dm) == 8 and set(dm["family_size"]) == {8} and set(dm["model"]) == {"rolling", "garch"}
+    assert set(pd.read_csv(results / "forecasts.csv")["model"]) == {"rolling", "ewma", "garch"}
+    assert len(pd.read_csv(results / "garch_params.csv")) == 4 * 10  # ceil(199/21) refits per ticker
     rv = pd.read_csv(results / "realized_variance.csv", index_col="date")
     assert rv.shape == (699, 4)
 

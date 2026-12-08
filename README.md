@@ -2,7 +2,7 @@
 
 Do [GARCH](https://en.wikipedia.org/wiki/Autoregressive_conditional_heteroskedasticity) and other volatility models beat EWMA, the industry-standard RiskMetrics forecast, at predicting tomorrow's risk for stocks, bonds, gold and oil? The test was set out before any result existed.
 
-**Status:** M1 of 6: rolling and EWMA forecasts. GARCH, HAR and Value at Risk are not built yet, so this README makes no claim about them. Data retrieved 2026-12-07. The sample ends on 2026-12-04 (pinned in code).
+**Status:** M2 of 6: GARCH(1,1) forecasts. HAR and Value at Risk are not built yet, so this README makes no claim about them. Data retrieved 2026-12-07. The sample ends on 2026-12-04 (pinned in code).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="charts/01-realized-volatility-dark.png">
@@ -27,7 +27,7 @@ Large moves follow large moves. [`results/volatility_clustering.csv`](results/vo
 
 ## Forecasts so far
 
-Two baselines forecast each day's variance one day ahead, from data before that day only. The first forecast is for 2008-04-08, after 500 days of history. *Rolling* is the mean of the last 20 days of squared returns. *EWMA* is the RiskMetrics exponentially weighted average with decay 0.94. Both assume a zero mean return. The forecasts are in [`results/forecasts.csv`](results/forecasts.csv).
+Three models forecast each day's variance one day ahead, from data before that day only. The first forecast is for 2008-04-08, after 500 days of history. *Rolling* is the mean of the last 20 days of squared returns. *EWMA* is the RiskMetrics exponentially weighted average with decay 0.94. *GARCH* is a GARCH(1,1) with Student-t errors and a zero mean, fitted with the [arch](https://arch.readthedocs.io) package. Its parameters are refitted every 21 trading days on all data before that day, and the forecast is updated daily with the last fitted parameters. All three assume a zero mean return. The forecasts are in [`results/forecasts.csv`](results/forecasts.csv).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="charts/02-forecast-vs-realized-dark.png">
@@ -36,14 +36,16 @@ Two baselines forecast each day's variance one day ahead, from data before that 
 
 Forecasts are scored with QLIKE, a loss where a lower mean means forecasts closer to realized variance. Mean QLIKE over all out-of-sample days, from [`results/forecast_losses.csv`](results/forecast_losses.csv):
 
-| Asset | Rolling | EWMA |
-|---|---|---|
-| SPY | 0.537 | 0.483 |
-| TLT | 0.402 | 0.380 |
-| GLD | 0.546 | 0.507 |
-| USO | 0.455 | 0.411 |
+| Asset | Rolling | EWMA | GARCH |
+|---|---|---|---|
+| SPY | 0.537 | 0.483 | 0.441 |
+| TLT | 0.402 | 0.380 | 0.384 |
+| GLD | 0.546 | 0.507 | 0.504 |
+| USO | 0.455 | 0.411 | 0.402 |
 
-EWMA has the lower mean QLIKE for all four assets. This is interim. [`results/diebold_mariano.csv`](results/diebold_mariano.csv) holds rolling against EWMA only, a family of 4 Diebold-Mariano tests with Holm correction. They use QLIKE over the full out-of-sample period, with Newey-West (Bartlett, lag 9) standard errors. Positive statistics mean rolling has the higher loss. All four Holm-corrected p-values are below 0.00001. The primary family is 12 tests (rolling, GARCH and HAR, each against EWMA), which arrives in M3. Nothing is concluded until then.
+EWMA has the lower mean QLIKE than rolling for all four assets. GARCH has the lowest mean QLIKE for SPY, GLD and USO, and EWMA has the lowest for TLT. These are interim results. [`results/diebold_mariano.csv`](results/diebold_mariano.csv) holds rolling and GARCH, each against EWMA: a family of 8 Diebold-Mariano tests with Holm correction. They use QLIKE over the full out-of-sample period, with Newey-West (Bartlett, lag 9) standard errors. A positive statistic means the model has the higher loss than EWMA. All four Holm-corrected p-values for rolling are below 0.00001. For GARCH they are 0.00004 for SPY, 0.55 for TLT, 0.55 for GLD and 0.033 for USO. The primary family is 12 tests (rolling, GARCH and HAR, each against EWMA), which arrives in M3. Nothing is concluded until then.
+
+[`results/garch_params.csv`](results/garch_params.csv) holds the fitted parameters at each refit. The optimizer did not converge in 0 of 224 refits for each of the four assets.
 
 ## Run it
 
@@ -55,7 +57,7 @@ uv run volvar all   # download the prices, build the tables, draw the charts
 uv run pytest       # run the tests (offline, synthetic data only)
 ```
 
-`uv run volvar build` rebuilds the tables and chart from `data/raw/` without network access. Run all commands from the project folder.
+`uv run volvar build` rebuilds the tables and charts from `data/raw/` without network access. Run all commands from the project folder.
 
 ## Data
 
@@ -71,7 +73,7 @@ Prices come from Yahoo Finance through [yfinance](https://github.com/ranaroussi/
 
 ## Next
 
-M2 adds GARCH. Later milestones add HAR, the full 12-test comparison, Value at Risk and coverage tests.
+M3 adds HAR and the full 12-test comparison. Later milestones add Value at Risk and coverage tests.
 
 ## License
 
