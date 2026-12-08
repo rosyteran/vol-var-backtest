@@ -32,7 +32,8 @@ def diebold_mariano(loss_a: pd.Series, loss_b: pd.Series, lag: int | None = None
     s = dc @ dc / n
     for k in range(1, lag + 1):
         s += 2 * (1 - k / (lag + 1)) * (dc[k:] @ dc[:-k]) / n
-    if s <= 0:  # constant d: no variance to test against, never report p = 0
+    # constant d (up to float rounding): no variance to test against, never report p = 0
+    if s <= 1e-12 * max(np.mean(d**2), 1e-300):
         return float("nan"), float("nan")
     stat = d.mean() / np.sqrt(s / n)
     return float(stat), float(2 * norm.sf(abs(stat)))

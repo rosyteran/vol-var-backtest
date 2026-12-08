@@ -76,7 +76,7 @@ def test_dm_table():
     assert (t.p_holm >= t.p_value).all() and (t.vs == "ewma").all()
 
 
-@pytest.mark.parametrize("c", [0.0, 0.5])
+@pytest.mark.parametrize("c", [0.0, 0.5, 0.1, 0.3, -0.7])
 def test_dm_constant_d_is_nan_without_warning(c):
     import warnings
 
