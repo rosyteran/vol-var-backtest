@@ -9,6 +9,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
+from volvar.data import TICKERS
 from volvar.style import THEMES, end_label, themed
 
 SOURCE = "Yahoo Finance via yfinance, adjusted daily prices"
@@ -80,7 +81,7 @@ def qlike_chart(losses: pd.DataFrame, dm: pd.DataFrame, retrieved: str, charts: 
     full = losses[losses["period"] == "full"].pivot(index="ticker", columns="model", values="qlike")
     models = ["rolling", "garch", "har"]
     rel = 100 * (full[models].div(full["ewma"], axis=0) - 1)
-    rel = rel.loc[[t for t in ("SPY", "TLT", "GLD", "USO") if t in rel.index]]
+    rel = rel.loc[[t for t in TICKERS if t in rel.index]]
     sig = {(r.ticker, r.model) for r in dm.itertuples() if r.p_holm < 0.05}
     names = {"rolling": "Rolling", "garch": "GARCH", "har": "HAR"}
     width = 0.26

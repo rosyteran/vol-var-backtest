@@ -27,9 +27,9 @@ Large moves follow large moves. [`results/volatility_clustering.csv`](results/vo
 
 ## How the forecasts compare
 
-Four models forecast each day's variance one day ahead, from data before that day only. The out-of-sample period runs from 2008-04-08 (after 500 days of history) to 2026-12-04: 4,696 days per asset. *Rolling* is the mean of the last 20 days of squared returns. *EWMA* is the RiskMetrics exponentially weighted average with decay 0.94. *GARCH* is a GARCH(1,1) with Student-t errors and a zero mean, fitted with the [arch](https://arch.readthedocs.io) package. *HAR* is a [HAR regression](https://en.wikipedia.org/wiki/Heterogeneous_autoregressive_model) fitted by ordinary least squares: tomorrow's realized variance on the last day's value and the 5-day and 22-day means of realized variance, with forecasts floored at 1e-8. GARCH and HAR are refitted every 21 trading days on all data before that day, then updated daily with the last fitted parameters. All four assume a zero mean return. The forecasts are in [`results/forecasts.csv`](results/forecasts.csv).
+Four models forecast each day's variance one day ahead, from data before that day only. The out-of-sample period runs from 2008-04-08 (after 500 days of history) to 2026-12-04: 4,696 days per asset. *Rolling* is the mean of the last 20 days of squared returns. *EWMA* is the RiskMetrics exponentially weighted average with decay 0.94. *GARCH* is a GARCH(1,1) with Student-t errors and a zero mean, fitted with the [arch](https://arch.readthedocs.io) package. *HAR* (the only model that sees realized variance, the scoring target; the others see returns only, see Limitations) is a [HAR regression](https://en.wikipedia.org/wiki/Heterogeneous_autoregressive_model) fitted by ordinary least squares: tomorrow's realized variance on the last day's value and the 5-day and 22-day means of realized variance, with forecasts floored at 1e-8. GARCH and HAR are refitted every 21 trading days on all data before that day, then updated daily with the last fitted parameters. All four assume a zero mean return. The forecasts are in [`results/forecasts.csv`](results/forecasts.csv).
 
-The primary comparison was fixed before any result existed: rolling, GARCH and HAR, each against EWMA, on mean QLIKE (a loss where lower means forecasts closer to realized variance) over the full out-of-sample period, for each of the four assets. That is 12 Diebold-Mariano tests with a Holm correction. The standard errors are Newey-West (Bartlett kernel, lag 9). Nothing else in this README gets a p-value.
+The primary comparison was fixed before any result existed: rolling, GARCH and HAR, each against EWMA, on mean QLIKE (a loss where lower means forecasts closer to realized variance) over the full out-of-sample period, for each of the four assets. That is 12 Diebold-Mariano tests with a Holm correction. The standard errors are Newey-West (Bartlett kernel, lag 9). The lag follows the rule floor(4(n/100)^(2/9)), fixed before any result. Nothing else in this README gets a p-value.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="charts/03-qlike-vs-ewma-dark.png">
@@ -41,26 +41,26 @@ In the table, the statistic is d = loss(model) minus loss(EWMA), averaged and di
 | Asset | Model | Statistic | p | Holm p |
 |---|---|---|---|---|
 | SPY | Rolling | +4.87 | 1.1e-06 | 1.1e-05 |
-| SPY | GARCH | -4.41 | 1e-05 | 7.3e-05 |
+| SPY | GARCH | -4.41 | 1.0e-05 | 7.3e-05 |
 | SPY | HAR | -4.44 | 8.8e-06 | 7.1e-05 |
 | TLT | Rolling | +4.69 | 2.8e-06 | 2.5e-05 |
-| TLT | GARCH | +1.09 | 0.275 | 0.691 |
-| TLT | HAR | -1.78 | 0.074 | 0.297 |
+| TLT | GARCH | +1.09 | 2.8e-01 | 6.9e-01 |
+| TLT | HAR | -1.78 | 7.4e-02 | 3.0e-01 |
 | GLD | Rolling | +6.03 | 1.6e-09 | 1.9e-08 |
-| GLD | GARCH | -0.82 | 0.410 | 0.691 |
-| GLD | HAR | -1.20 | 0.230 | 0.691 |
+| GLD | GARCH | -0.82 | 4.1e-01 | 6.9e-01 |
+| GLD | HAR | -1.20 | 2.3e-01 | 6.9e-01 |
 | USO | Rolling | +5.77 | 7.7e-09 | 8.5e-08 |
-| USO | GARCH | -2.54 | 0.011 | 0.055 |
-| USO | HAR | -3.11 | 0.002 | 0.011 |
+| USO | GARCH | -2.54 | 1.1e-02 | 5.5e-02 |
+| USO | HAR | -3.11 | 1.9e-03 | 1.1e-02 |
 
 What the tests show, using the Holm p-values only:
 
 - **Rolling** has a higher QLIKE than EWMA for all four assets (Holm p below 0.0001 each).
 - **SPY:** GARCH (Holm p 0.00007) and HAR (Holm p 0.00007) both have a lower QLIKE than EWMA.
-- **USO:** HAR has a lower QLIKE than EWMA (Holm p 0.011). For GARCH the Holm p is 0.055, so the test does not distinguish GARCH from EWMA at the 0.05 level.
+- **USO:** HAR has a lower QLIKE than EWMA (Holm p 0.011). For GARCH the Holm p is 0.055, so the test does not distinguish GARCH from EWMA at the 0.05 level. That value sits close to the cutoff, so read it as unresolved rather than as evidence of no difference.
 - **TLT and GLD:** the tests do not distinguish GARCH or HAR from EWMA (Holm p between 0.297 and 0.691). HAR's mean QLIKE is lower than EWMA's for both, by 4.4% and 1.5%, but the test does not distinguish them.
 
-Descriptive results, with no p-values. Pooled over all four assets, mean QLIKE is 0.485 for rolling, 0.445 for EWMA, 0.433 for GARCH and 0.417 for HAR. Without USO (`all_ex_uso`) it is 0.495, 0.457, 0.443 and 0.428, the same order. USO alone splits at 2020-04-01, around the reverse split and the negative oil futures prices. Mean QLIKE before the split is 0.392 for rolling, 0.359 for EWMA, 0.357 for GARCH and 0.350 for HAR. After it, 0.567, 0.504, 0.482 and 0.446. The gaps between models are wider after the split, and HAR has the lowest mean in both parts. The by-year rows in the same file (2008 (from April 8), 2020 and 2022) are also descriptive only.
+Descriptive results, with no p-values. Pooled over all four assets, mean QLIKE is 0.485 for rolling, 0.445 for EWMA, 0.433 for GARCH and 0.417 for HAR. Without USO (`all_ex_uso`) it is 0.495, 0.457, 0.443 and 0.428, the same order. USO alone splits at 2020-04-01, around the reverse split and the negative oil futures prices. Mean QLIKE before the split is 0.392 for rolling, 0.359 for EWMA, 0.357 for GARCH and 0.350 for HAR. After it, 0.567, 0.504, 0.482 and 0.446. The gaps between models are wider after the split, and HAR has the lowest mean in both parts. The by-year rows for 2008 (from April 8), 2020 and 2022 in the same file are also descriptive only.
 
 Robustness: [`results/forecast_losses_sq_returns.csv`](results/forecast_losses_sq_returns.csv) scores the same forecasts against squared daily returns instead of the Garman-Klass target. It uses a shifted QLIKE, y/f + ln f, which ranks models the same way as QLIKE on one target and is defined when a squared return is zero. Ranking by mean shifted QLIKE agrees with the main ranking for SPY, GLD and USO. For TLT it puts GARCH ahead of EWMA, the reverse of the main table, and the tests above do not separate those two. This check has no p-values.
 
@@ -95,7 +95,7 @@ Prices come from Yahoo Finance through [yfinance](https://github.com/ranaroussi/
 - Four assets only: one each for stocks, long Treasuries, gold and oil. Nothing here says what happens for other assets.
 - USO has a structural break in 2020: a reverse split, a changed futures roll policy and negative oil futures prices. The USO split above is descriptive. Treat USO figures with care.
 - Forecasts are 1-day horizon only.
-- HAR is fitted on the realized-variance series that is also the scoring target, while rolling, EWMA and GARCH use returns only. The comparison therefore mixes the model with what each one sees.
+- HAR is fitted on the realized-variance series that is also the scoring target, while rolling, EWMA and GARCH use returns only. The comparison therefore gives HAR an information advantage. As a check, on squared close-to-close returns, a target HAR is not fitted to, HAR still has the lowest mean loss for all four assets (descriptive, [`results/forecast_losses_sq_returns.csv`](results/forecast_losses_sq_returns.csv)).
 - Squared returns are one noisy draw per day, so the robustness check is a rough guide.
 - GARCH persistence (alpha + beta) reaches 0.9999 or more, at arch's limit of 1, in some refits (83 of 224 for SPY, 27 for TLT, 3 for USO and none for GLD), so the fitted model is close to integrated GARCH. This matters most for multi-day horizons, not for the 1-day forecasts here.
 - The clustering table uses the whole sample. It describes the data, not a forecast.

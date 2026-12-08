@@ -18,7 +18,7 @@ def simulate_har(n=4000, seed=3, b0=1e-6, bd=0.4, bw=0.3, bm=0.2):
 def test_har_recovers_coefficients():
     rv = simulate_har()
     p = HAR().fit(rv, rv)
-    assert p["b0"] == pytest.approx(1e-6, abs=1e-5)
+    assert p["b0"] == pytest.approx(1e-6, abs=5e-7)
     assert p["b_d"] == pytest.approx(0.4, abs=0.05)
     assert p["b_w"] == pytest.approx(0.3, abs=0.05)
     assert p["b_m"] == pytest.approx(0.2, abs=0.05)

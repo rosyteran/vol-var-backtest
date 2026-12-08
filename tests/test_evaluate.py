@@ -137,3 +137,10 @@ def test_loss_table_shifted_on_zero_target():
     out = loss_table(target, fc, qlike_shifted, "qlike_shifted")
     assert list(out.columns) == ["ticker", "model", "period", "n", "qlike_shifted", "mse"]
     assert out[(out.ticker == "X") & (out.period == "full")]["qlike_shifted"].iloc[0] == pytest.approx(1.0)
+
+
+def test_qlike_shifted_rejects_negative_target():
+    with pytest.raises(ValueError, match="y >= 0"):
+        qlike_shifted(pd.Series([-1.0]), pd.Series([1.0]))
+    with pytest.raises(ValueError, match="forecast"):
+        qlike_shifted(pd.Series([1.0]), pd.Series([-1.0]))
