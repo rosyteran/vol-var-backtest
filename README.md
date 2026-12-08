@@ -138,7 +138,7 @@ The results above are mostly failures to hit the stated rate, so this section is
 | USO | Historical sim. | 2009-04-02 | 2009-09-24 | 122 | 14 |
 | USO | Historical sim. | 2014-12-15 | 2015-12-03 | 245 | 15 |
 
-EWMA (t) is red for SPY and USO only, Rolling (t) for SPY, GLD and USO, and historical simulation for SPY, TLT and USO. The longest are USO historical simulation (245 days, from 2014-12-15) and SPY Rolling (t) (252 days, from 2020-02-25). The two 2009 stretches (SPY and USO historical simulation) are already red on 2009-04-02, the first date with a full 250-day window. The hits behind them fall in the 2008 crisis, so the true start is earlier than the table shows: the count since the sample began had reached 10 by 2008-11-19 for SPY and 2008-12-04 for USO. GLD is red only for Rolling (t).
+EWMA (t) is red for SPY and USO only, Rolling (t) for SPY, GLD and USO, and historical simulation for SPY, TLT and USO. The longest are USO historical simulation (245 days, from 2014-12-15) and SPY Rolling (t) (252 days, from 2020-02-25). The two 2009 stretches (SPY and USO historical simulation) are already red on 2009-04-02, the first date with a full 250-day window. The hits behind them fall in the 2008 crisis, so the true start is earlier than the table shows. GLD is red only for Rolling (t).
 
 **USO before and after April 2020.** USO has a structural break (see Limitations), so its 99% rows are split at 2020-04-01: 3,017 days before and 1,679 from that date, with 30.17 and 16.79 hits expected.
 
@@ -183,7 +183,7 @@ Prices come from Yahoo Finance through [yfinance](https://github.com/ranaroussi/
 - Squared returns are one noisy draw per day, so the robustness check is a rough guide.
 - GARCH persistence (alpha + beta) reaches 0.9999 or more, at arch's limit of 1, in some refits (83 of 224 for SPY, 27 for TLT, 3 for USO and none for GLD), so the fitted model is close to integrated GARCH. This matters most for multi-day horizons, not for the 1-day forecasts here.
 - VaR assumes zero mean daily return, like the forecasts. The HAR information advantage above carries over to HAR's VaR.
-- The t quantile uses a fitted ν ([`results/var_nu.csv`](results/var_nu.csv)). Where ν reaches the top of its search range (200 for the rolling, EWMA and HAR fits; arch allows up to 500 for GARCH), the t VaR is effectively the normal VaR. USO GARCH ν is above 100 in 33 of 224 refits (2008-04-08 to 2011-02-04), and USO EWMA ν is at the 200 limit at its first three refits (2008-04-08 to 2008-06-06). The first 12 EWMA refits (through 2009-03-09) have fewer than 250 standardized values, so there ν is fitted on returns scaled by their own root mean square.
+- The t quantile uses a fitted ν ([`results/var_nu.csv`](results/var_nu.csv)). Where ν reaches the top of its search range (200 for the rolling, EWMA and HAR fits; arch allows up to 500 for GARCH), the t VaR is effectively the normal VaR. USO GARCH ν is above 100 in 33 of 224 refits (2008-04-08 to 2011-02-04), USO EWMA ν is at the 200 limit at its first three refits (2008-04-08 to 2008-06-06), and USO HAR ν is at the 200 limit in 33 of 224 refits (2008-04-08 to 2011-02-04). The first 12 EWMA refits (through 2009-03-09) have fewer than 250 standardized values, so there ν is fitted on returns scaled by their own root mean square.
 - The clustering table uses the whole sample. It describes the data, not a forecast.
 
 ## Next
