@@ -4,6 +4,7 @@ import pytest
 
 from volvar.build import build_all, clustering_table
 from volvar.data import TICKERS
+from volvar.realized import log_returns
 
 
 def test_clustering_table_sign():
@@ -14,13 +15,13 @@ def test_clustering_table_sign():
     assert list(table.columns) == ["ticker", "lag", "acf_returns", "acf_squared_returns"]
 
 
-def write_synthetic(raw, seed):
+def write_synthetic(raw, seed, periods=700):
     rng = np.random.default_rng(seed)
-    dates = pd.bdate_range("2020-01-01", periods=60, name="date")
-    close = 100 * np.exp(np.cumsum(rng.normal(0, 0.01, 60)))
-    open_ = close * np.exp(rng.normal(0, 0.003, 60))
-    high = np.maximum(open_, close) * np.exp(rng.uniform(0.001, 0.005, 60))
-    low = np.minimum(open_, close) * np.exp(-rng.uniform(0.001, 0.005, 60))
+    dates = pd.bdate_range("2020-01-01", periods=periods, name="date")
+    close = 100 * np.exp(np.cumsum(rng.normal(0, 0.01, periods)))
+    open_ = close * np.exp(rng.normal(0, 0.003, periods))
+    high = np.maximum(open_, close) * np.exp(rng.uniform(0.001, 0.005, periods))
+    low = np.minimum(open_, close) * np.exp(-rng.uniform(0.001, 0.005, periods))
     return pd.DataFrame({"open": open_, "high": high, "low": low, "close": close, "volume": 1}, index=dates)
 
 
@@ -33,9 +34,16 @@ def test_build_all_writes_every_output(tmp_path):
 
     paths = build_all(raw, results, charts)
 
-    assert len(paths) == 5 and all(p.exists() for p in paths)
+    assert len(paths) == 10 and all(p.exists() for p in paths)
+    cols = {
+        "forecasts.csv": ["date", "ticker", "model", "forecast"],
+        "forecast_losses.csv": ["ticker", "model", "period", "n", "qlike", "mse"],
+        "diebold_mariano.csv": ["ticker", "model", "vs", "dm_stat", "p_value", "p_holm", "family_size"],
+    }
+    for name, expected in cols.items():
+        assert list(pd.read_csv(results / name).columns) == expected
     rv = pd.read_csv(results / "realized_variance.csv", index_col="date")
-    assert rv.shape == (59, 4)
+    assert rv.shape == (699, 4)
 
 
 def test_build_all_rejects_mismatched_ticker_dates(tmp_path):
@@ -50,3 +58,16 @@ def test_build_all_rejects_mismatched_ticker_dates(tmp_path):
     missing = str(write_synthetic(raw, 0).index[10].date())
     with pytest.raises(ValueError, match=missing):
         build_all(raw, tmp_path / "results", tmp_path / "charts")
+
+
+def test_build_all_aligns_returns_and_rv(tmp_path):
+    raw, results = tmp_path / "raw", tmp_path / "results"
+    raw.mkdir()
+    for i, ticker in enumerate(TICKERS):
+        write_synthetic(raw, i).to_csv(raw / f"{ticker}.csv")
+    (raw / "RETRIEVED.txt").write_text("2026-12-04\n")
+    build_all(raw, results, tmp_path / "charts")
+    rv_dates = pd.read_csv(results / "realized_variance.csv", index_col="date", parse_dates=True).index
+    for ticker in TICKERS:
+        close = pd.read_csv(raw / f"{ticker}.csv", index_col="date", parse_dates=True)["close"]
+        assert log_returns(close).index.equals(rv_dates)
