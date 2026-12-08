@@ -1,0 +1,26 @@
+# Test the package and check both notebooks on each pull request and on main.
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Run the tests (offline, synthetic data)
+        run: uv run pytest
+
+      - name: Lint the notebooks (English and Spanish)
+        run: uvx --from 'marimo>=0.26' marimo check notebooks/realized-volatility.py notebooks/realized-volatility-es.py
+
+      - name: Run the notebooks and check their charts
+        run: uv run --no-project --with 'marimo>=0.26' --with altair --with pandas python notebooks/check.py

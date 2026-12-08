@@ -1,0 +1,43 @@
+# Publish the interactive notebook (English at /, Spanish at /es/) on GitHub Pages.
+# The notebook runs in the reader's browser (WebAssembly), so the site needs no server.
+name: Publish site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Export the notebooks to WebAssembly
+        run: |
+          uvx --from 'marimo>=0.26' marimo export html-wasm notebooks/realized-volatility.py -o site --mode run
+          uvx --from 'marimo>=0.26' marimo export html-wasm notebooks/realized-volatility-es.py -o site/es --mode run
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
