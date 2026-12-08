@@ -34,7 +34,14 @@ def test_build_all_writes_every_output(tmp_path):
 
     paths = build_all(raw, results, charts)
 
-    assert len(paths) == 5 and all(p.exists() for p in paths)
+    assert len(paths) == 10 and all(p.exists() for p in paths)
+    cols = {
+        "forecasts.csv": ["date", "ticker", "model", "forecast"],
+        "forecast_losses.csv": ["ticker", "model", "period", "n", "qlike", "mse"],
+        "diebold_mariano.csv": ["ticker", "model", "vs", "dm_stat", "p_value", "p_holm", "family_size"],
+    }
+    for name, expected in cols.items():
+        assert list(pd.read_csv(results / name).columns) == expected
     rv = pd.read_csv(results / "realized_variance.csv", index_col="date")
     assert rv.shape == (699, 4)
 

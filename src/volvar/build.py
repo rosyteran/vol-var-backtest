@@ -4,9 +4,11 @@ from pathlib import Path
 
 import pandas as pd
 
-from volvar.charts import volatility_chart
+from volvar.charts import forecast_chart, volatility_chart
 from volvar.data import TICKERS, load_prices
+from volvar.evaluate import dm_table, loss_table
 from volvar.fetch import write_checksums
+from volvar.forecast import EWMA, Rolling, walk_forward
 from volvar.realized import log_returns, realized_variance
 
 
@@ -40,6 +42,28 @@ def build_all(raw: Path, results: Path, charts: Path) -> list[Path]:
     returns = {t: log_returns(p["close"]) for t, p in prices.items()}
     clustering_table(returns).to_csv(clustering_path, index=False)
 
+    parts = []
+    for t in TICKERS:
+        for make in (Rolling, EWMA):  # fresh model per ticker
+            f, _ = walk_forward(returns[t].loc[rv.index], rv[t], make())
+            parts.append(f.rename("forecast").reset_index().assign(ticker=t, model=f.name))
+    forecasts = pd.concat(parts)[["date", "ticker", "model", "forecast"]].reset_index(drop=True)
+    forecasts_path = results / "forecasts.csv"
+    forecasts.to_csv(forecasts_path, index=False)
+    losses_path = results / "forecast_losses.csv"
+    loss_table(rv, forecasts).to_csv(losses_path, index=False)
+    dm_path = results / "diebold_mariano.csv"
+    dm_table(rv, forecasts, ["rolling"]).to_csv(dm_path, index=False)
+
     checksums_path = write_checksums(raw, results)
     retrieved = (raw / "RETRIEVED.txt").read_text().strip()
-    return [rv_path, clustering_path, checksums_path, *volatility_chart(rv, retrieved, charts)]
+    return [
+        rv_path,
+        clustering_path,
+        forecasts_path,
+        losses_path,
+        dm_path,
+        checksums_path,
+        *volatility_chart(rv, retrieved, charts),
+        *forecast_chart(rv, forecasts, "ewma", retrieved, charts),
+    ]
