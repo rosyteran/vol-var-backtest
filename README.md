@@ -43,9 +43,9 @@ Forecasts are scored with QLIKE, a loss where a lower mean means forecasts close
 | GLD | 0.546 | 0.507 | 0.504 |
 | USO | 0.455 | 0.411 | 0.402 |
 
-EWMA has the lower mean QLIKE than rolling for all four assets. GARCH has the lowest mean QLIKE for SPY, GLD and USO, and EWMA has the lowest for TLT. These are interim results. [`results/diebold_mariano.csv`](results/diebold_mariano.csv) holds rolling and GARCH, each against EWMA: a family of 8 Diebold-Mariano tests with Holm correction. They use QLIKE over the full out-of-sample period, with Newey-West (Bartlett, lag 9) standard errors. A positive statistic means the model has the higher loss than EWMA. All four Holm-corrected p-values for rolling are below 0.00001. For GARCH they are 0.00004 for SPY, 0.55 for TLT, 0.55 for GLD and 0.033 for USO. The primary family is 12 tests (rolling, GARCH and HAR, each against EWMA), which arrives in M3. Nothing is concluded until then.
+EWMA has a lower mean QLIKE than rolling for all four assets. GARCH has the lowest mean QLIKE for SPY, GLD and USO, and EWMA has the lowest for TLT. These are interim results. [`results/diebold_mariano.csv`](results/diebold_mariano.csv) holds rolling and GARCH, each against EWMA: a family of 8 Diebold-Mariano tests with Holm correction. They use QLIKE over the full out-of-sample period, with Newey-West (Bartlett, lag 9) standard errors. A positive statistic means the model has a higher loss than EWMA. All four Holm-corrected p-values for rolling are below 0.0001. For GARCH they are 0.00004 for SPY, 0.55 for TLT, 0.55 for GLD and 0.033 for USO. The primary family is 12 tests (rolling, GARCH and HAR, each against EWMA), which arrives in M3. Adding HAR's tests can only keep or raise these Holm-adjusted p-values. Nothing is concluded until then.
 
-[`results/garch_params.csv`](results/garch_params.csv) holds the fitted parameters at each refit. The optimizer did not converge in 0 of 224 refits for each of the four assets.
+[`results/garch_params.csv`](results/garch_params.csv) holds the fitted parameters at each refit. All 224 refits converged for each of the four assets.
 
 ## Run it
 
@@ -69,6 +69,7 @@ Prices come from Yahoo Finance through [yfinance](https://github.com/ranaroussi/
 - Four assets only: one each for stocks, long Treasuries, gold and oil. Nothing here says what happens for other assets.
 - USO has a structural break in 2020: a reverse split, a changed futures roll policy and negative oil futures prices. Later milestones handle it. Until then, treat USO figures with care.
 - Forecasts are 1-day horizon only.
+- GARCH persistence (alpha + beta) reaches arch's stationarity limit (0.9999 or more) in some refits: 83 of 224 for SPY, 27 for TLT, 3 for USO and none for GLD. That is close to integrated GARCH. It does not affect 1-day forecasts.
 - The clustering table uses the whole sample. It describes the data, not a forecast.
 
 ## Next

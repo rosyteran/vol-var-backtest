@@ -3,8 +3,11 @@ import math
 import numpy as np
 import pandas as pd
 import pytest
+from arch import arch_model
+from arch.utility.exceptions import ConvergenceWarning
 from arch.univariate import GARCH as ArchGARCH, StudentsT, ZeroMean
 
+import volvar.garch as garch_mod
 from volvar.forecast import walk_forward
 from volvar.garch import GARCH
 
@@ -57,3 +60,35 @@ def test_refit_only_every_21():
     model.fit = lambda a, b: calls.append(len(a)) or real(a, b)
     walk_forward(r, r**2, model)
     assert len(calls) == math.ceil(150 / 21) == 8
+
+
+def test_garch_predict_matches_arch_forecast():
+    r = simulate(600, seed=4)
+    res = arch_model(100 * r, mean="Zero", vol="GARCH", p=1, q=1, dist="t").fit(disp="off")
+    p = res.params
+    params = {"omega": p["omega"], "alpha": p["alpha[1]"], "beta": p["beta[1]"], "nu": p["nu"]}
+    expected = res.forecast(horizon=1).variance.iloc[-1, 0] / 100**2
+    assert GARCH().predict(params, r, r**2) == pytest.approx(expected, rel=1e-8)
+
+
+def test_fit_fallback_on_non_convergence(monkeypatch):
+    r = simulate(600, seed=5)
+    good = GARCH()
+    first = good.fit(r, r**2)
+    assert first["converged"]
+
+    real = garch_mod.arch_model
+
+    def one_iteration(*a, **k):
+        m = real(*a, **k)
+        fit = m.fit
+        m.fit = lambda **kw: fit(options={"maxiter": 1}, **kw)
+        return m
+
+    monkeypatch.setattr(garch_mod, "arch_model", one_iteration)
+    with pytest.warns(ConvergenceWarning):
+        again = good.fit(r.iloc[:400], r.iloc[:400] ** 2)
+    assert again == {**first, "converged": False}
+    with pytest.warns(ConvergenceWarning):
+        fresh = GARCH().fit(r, r**2)
+    assert fresh["converged"] is False and fresh["omega"] != first["omega"]

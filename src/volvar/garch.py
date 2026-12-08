@@ -17,14 +17,15 @@ class GARCH:
     def fit(self, returns: pd.Series, rv: pd.Series) -> dict:
         res = arch_model(SCALE * returns, mean="Zero", vol="GARCH", p=1, q=1, dist="t").fit(disp="off")
         p = res.params
+        ok = res.convergence_flag == 0
         params = {
             "omega": float(p["omega"]),
             "alpha": float(p["alpha[1]"]),
             "beta": float(p["beta[1]"]),
             "nu": float(p["nu"]),
-            "converged": res.convergence_flag == 0,
+            "converged": ok,
         }
-        if res.convergence_flag == 0:
+        if ok:
             self._last_good = params
             return params
         return {**(self._last_good or params), "converged": False}
