@@ -13,3 +13,6 @@ wheels/
 .pytest_cache/
 data/raw/
 .env
+
+# Design notes stay local
+docs/design.md
