@@ -15,9 +15,9 @@ def test_clustering_table_sign():
     assert list(table.columns) == ["ticker", "lag", "acf_returns", "acf_squared_returns"]
 
 
-def write_synthetic(raw, seed, periods=700):
+def write_synthetic(raw, seed, periods=700, start="2020-01-01"):
     rng = np.random.default_rng(seed)
-    dates = pd.bdate_range("2020-01-01", periods=periods, name="date")
+    dates = pd.bdate_range(start, periods=periods, name="date")
     close = 100 * np.exp(np.cumsum(rng.normal(0, 0.01, periods)))
     open_ = close * np.exp(rng.normal(0, 0.003, periods))
     high = np.maximum(open_, close) * np.exp(rng.uniform(0.001, 0.005, periods))
@@ -34,7 +34,7 @@ def test_build_all_writes_every_output(tmp_path):
 
     paths = build_all(raw, results, charts)
 
-    assert len(paths) == 14 and all(p.exists() for p in paths)
+    assert len(paths) == 18 and all(p.exists() for p in paths)
     cols = {
         "forecasts.csv": ["date", "ticker", "model", "forecast"],
         "forecast_losses.csv": ["ticker", "model", "period", "n", "qlike", "mse"],
@@ -42,6 +42,8 @@ def test_build_all_writes_every_output(tmp_path):
     }
     cols["forecast_losses_sq_returns.csv"] = ["ticker", "model", "period", "n", "qlike_shifted", "mse"]
     cols["garch_params.csv"] = ["date", "ticker", "omega", "alpha", "beta", "nu", "converged"]
+    cols["var_backtest.csv"] = ["ticker", "model", "dist", "level", "period", "n", "exceedances", "expected", "kupiec_p", "ind_p", "cc_p"]
+    cols["traffic_light.csv"] = ["date", "ticker", "model", "dist", "exceedances", "zone"]
     for name, expected in cols.items():
         assert list(pd.read_csv(results / name).columns) == expected
     dm = pd.read_csv(results / "diebold_mariano.csv")
@@ -50,6 +52,33 @@ def test_build_all_writes_every_output(tmp_path):
     assert len(pd.read_csv(results / "garch_params.csv")) == 4 * 10  # ceil(199/21) refits per ticker
     rv = pd.read_csv(results / "realized_variance.csv", index_col="date")
     assert rv.shape == (699, 4)
+    var = pd.read_csv(results / "var_backtest.csv")
+    assert set(var["model"]) == {"rolling", "ewma", "garch", "har", "hs"} and set(var["level"]) == {0.99, 0.95}
+    assert set(var[var["model"] == "hs"]["dist"]) == {"empirical"}
+    assert set(var[var["model"] != "hs"]["dist"]) == {"normal", "t"}
+    assert set(var[var["ticker"] != "USO"]["period"]) == {"full"}
+    full = var[var["period"] == "full"]
+    assert (full["n"] == 199).all() and np.allclose(full["expected"], full["n"] * (1 - full["level"]))
+    assert len(full) == 4 * 9 * 2  # tickers x (4 models x 2 dists + hs) x levels
+    assert (full["exceedances"] <= full["n"]).all()
+
+
+def test_build_all_splits_uso_and_writes_traffic_light(tmp_path):
+    raw, results = tmp_path / "raw", tmp_path / "results"
+    raw.mkdir()
+    for i, ticker in enumerate(TICKERS):  # forecasts start in 2019, so the 2020-04-01 split falls inside
+        write_synthetic(raw, i, periods=900, start="2017-01-02").to_csv(raw / f"{ticker}.csv")
+    (raw / "RETRIEVED.txt").write_text("2026-12-04\n")
+    build_all(raw, results, tmp_path / "charts")
+    var = pd.read_csv(results / "var_backtest.csv")
+    uso = var[(var["ticker"] == "USO") & (var["model"] == "hs") & (var["level"] == 0.99)].set_index("period")
+    assert set(uso.index) == {"full", "pre-2020-04", "post-2020-04"}
+    assert uso.loc["full", "n"] == uso.loc["pre-2020-04", "n"] + uso.loc["post-2020-04", "n"]
+    assert uso.loc["full", "exceedances"] == uso.loc["pre-2020-04", "exceedances"] + uso.loc["post-2020-04", "exceedances"]
+    assert set(var[var["ticker"] != "USO"]["period"]) == {"full"}
+    tl = pd.read_csv(results / "traffic_light.csv")
+    assert set(tl["zone"]) <= {"green", "yellow", "red"} and len(tl.groupby(["ticker", "model", "dist"])) == 4 * 9
+    assert (tl.groupby(["ticker", "model", "dist"]).size() == 399 - 249).all()  # 399 forecast days, 250-day window
 
 
 def test_build_all_rejects_mismatched_ticker_dates(tmp_path):

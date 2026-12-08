@@ -13,6 +13,7 @@ from volvar.data import TICKERS
 from volvar.style import THEMES, end_label, themed
 
 SOURCE = "Yahoo Finance via yfinance, adjusted daily prices"
+TITLE_04 = "Of the three, only GARCH (t) never reaches the red zone"
 
 
 def annualized_vol(rv: pd.Series) -> pd.Series:
@@ -110,6 +111,43 @@ def qlike_chart(losses: pd.DataFrame, dm: pd.DataFrame, retrieved: str, charts: 
             ax.set_ylabel("% difference in mean QLIKE vs EWMA")
             fig.legend(bars, [names[m] for m in models], loc="upper left", bbox_to_anchor=(0.07, 0.855), ncol=3, fontsize=10)
             path = charts / f"03-qlike-vs-ewma-{theme.name}.png"
+            charts.mkdir(parents=True, exist_ok=True)
+            fig.savefig(path)
+            plt.close(fig)
+        paths.append(path)
+    return paths
+
+
+def exceedance_chart(traffic: pd.DataFrame, retrieved: str, charts: Path) -> list[Path]:
+    """Chart 04: rolling 250-day count of 99% VaR exceedances for EWMA (t), GARCH (t) and historical simulation."""
+    lines = [("ewma", "t", "EWMA (t)"), ("garch", "t", "GARCH (t)"), ("hs", "empirical", "Historical sim.")]
+    t = traffic.assign(date=pd.to_datetime(traffic["date"]))
+    paths = []
+    for theme in THEMES:
+        with themed(theme):
+            fig, axes = plt.subplots(len(TICKERS), 1, sharex=True, sharey=True, figsize=(10, 8.6), dpi=100)
+            fig.subplots_adjust(left=0.08, right=0.86, top=0.82, bottom=0.07, hspace=0.25)
+            fig.text(0.08, 0.95, TITLE_04, fontsize=16, fontweight="bold", color=theme.text)
+            subtitle = f"Exceedances of 99% VaR in the last 250 days. Expected: 2.5. Data retrieved {retrieved}"
+            fig.text(0.08, 0.91, subtitle, fontsize=11, color=theme.text_secondary)
+            fig.text(0.08, 0.015, f"Source: {SOURCE}", fontsize=9, color=theme.text_secondary)
+            handles = []
+            for ax, ticker in zip(axes, TICKERS):
+                for i, (model, dist, _) in enumerate(lines):
+                    g = t[(t["ticker"] == ticker) & (t["model"] == model) & (t["dist"] == dist)].set_index("date")
+                    (h,) = ax.plot(g.index, g["exceedances"], color=theme.series[i], linewidth=1.3)
+                    if ticker == TICKERS[0]:
+                        handles.append(h)
+                for y, text in ((5, "yellow zone from 5"), (10, "red zone from 10")):
+                    ax.axhline(y, color=theme.text_secondary, linewidth=0.8, linestyle=(0, (4, 3)), zorder=1)
+                    ax.annotate(text, xy=(1, y), xycoords=("axes fraction", "data"), xytext=(8, 0),
+                                textcoords="offset points", va="center", fontsize=9, color=theme.text)
+                ax.annotate(ticker, xy=(1, 1), xycoords="axes fraction", xytext=(8, 0), textcoords="offset points", va="top", fontsize=11,
+                            fontweight="bold", color=theme.text)
+                ax.set_ylim(0, None)
+            fig.legend(handles, [name for _, _, name in lines], loc="upper left", bbox_to_anchor=(0.07, 0.895),
+                       ncol=3, fontsize=10)
+            path = charts / f"04-var-exceedances-{theme.name}.png"
             charts.mkdir(parents=True, exist_ok=True)
             fig.savefig(path)
             plt.close(fig)

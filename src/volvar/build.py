@@ -4,14 +4,18 @@ from pathlib import Path
 
 import pandas as pd
 
-from volvar.charts import forecast_chart, qlike_chart, volatility_chart
+from volvar.charts import exceedance_chart, forecast_chart, qlike_chart, volatility_chart
 from volvar.data import TICKERS, load_prices
-from volvar.evaluate import dm_table, loss_table, qlike_shifted
+from volvar.backtest import christoffersen, conditional_coverage, kupiec, traffic_light
+from volvar.evaluate import SPLIT, dm_table, loss_table, qlike_shifted
 from volvar.fetch import write_checksums
 from volvar.forecast import EWMA, Rolling, walk_forward
 from volvar.garch import GARCH
 from volvar.har import HAR
 from volvar.realized import log_returns, realized_variance
+from volvar.var import historical_var, model_nu, var_series
+
+LEVELS = (0.99, 0.95)
 
 
 def clustering_table(returns: dict[str, pd.Series], lags: tuple[int, ...] = (1, 5, 21)) -> pd.DataFrame:
@@ -26,6 +30,45 @@ def clustering_table(returns: dict[str, pd.Series], lags: tuple[int, ...] = (1, 
         for lag in lags
     ]
     return pd.DataFrame(rows, columns=["ticker", "lag", "acf_returns", "acf_squared_returns"])
+
+
+def var_tables(returns: pd.Series, rv: pd.Series, fits: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """VaR backtest rows and 99% traffic-light rows for one ticker.
+
+    fits maps model name to (model, forecasts, params). A hit on day t is return_t < -VaR_t.
+    """
+    ticker = returns.name
+    var = {}  # (model, dist, level) -> VaR series
+    for name, (model, f, params) in fits.items():
+        nu = model_nu(returns, rv, model, params)
+        for dist in ("normal", "t"):
+            for level in LEVELS:
+                var[name, dist, level] = var_series(f, level, dist, nu)
+    for level in LEVELS:
+        var["hs", "empirical", level] = historical_var(returns, level)
+    index = next(iter(var.values())).index
+    for key, v in var.items():
+        if not v.index.equals(index):
+            raise ValueError(f"{ticker} {key}: VaR dates differ from the other models")
+    r = returns.loc[index]
+    rows, lights = [], []
+    for (name, dist, level), v in var.items():
+        hits = (r < -v).astype(int)
+        if level == 0.99:
+            lights.append(traffic_light(hits).rename_axis("date").reset_index().assign(ticker=ticker, model=name, dist=dist))
+        periods = {"full": hits}
+        if ticker == "USO":
+            periods |= {"pre-2020-04": hits[hits.index < SPLIT], "post-2020-04": hits[hits.index >= SPLIT]}
+        for period, h in periods.items():
+            if h.empty:  # a sample that ends before the split has no pre-split rows
+                continue
+            p = 1 - level
+            rows.append(
+                (ticker, name, dist, level, period, len(h), int(h.sum()), len(h) * p,
+                 kupiec(h.to_numpy(), p)[1], christoffersen(h.to_numpy())[1], conditional_coverage(h.to_numpy(), p)[1])
+            )
+    cols = ["ticker", "model", "dist", "level", "period", "n", "exceedances", "expected", "kupiec_p", "ind_p", "cc_p"]
+    return pd.DataFrame(rows, columns=cols), pd.concat(lights)[["date", "ticker", "model", "dist", "exceedances", "zone"]]
 
 
 def build_all(raw: Path, results: Path, charts: Path) -> list[Path]:
@@ -44,13 +87,19 @@ def build_all(raw: Path, results: Path, charts: Path) -> list[Path]:
     returns = {t: log_returns(p["close"]) for t, p in prices.items()}
     clustering_table(returns).to_csv(clustering_path, index=False)
 
-    parts, garch_params = [], []
+    parts, garch_params, var_parts, light_parts = [], [], [], []
     for t in TICKERS:
+        fits = {}
         for make in (Rolling, EWMA, GARCH, HAR):  # fresh model per ticker
-            f, params = walk_forward(returns[t].loc[rv.index], rv[t], make())
+            model = make()
+            f, params = walk_forward(returns[t].loc[rv.index].rename(t), rv[t], model)
+            fits[f.name] = (model, f, params)
             parts.append(f.rename("forecast").reset_index().assign(ticker=t, model=f.name))
             if f.name == "garch":
                 garch_params.append(params.reset_index().assign(ticker=t))
+        vb, tl = var_tables(returns[t].loc[rv.index].rename(t), rv[t], fits)
+        var_parts.append(vb)
+        light_parts.append(tl)
     forecasts = pd.concat(parts)[["date", "ticker", "model", "forecast"]].reset_index(drop=True)
     forecasts_path = results / "forecasts.csv"
     forecasts.to_csv(forecasts_path, index=False)
@@ -69,6 +118,12 @@ def build_all(raw: Path, results: Path, charts: Path) -> list[Path]:
     sq_path = results / "forecast_losses_sq_returns.csv"
     loss_table(sq, forecasts, qlike_shifted, "qlike_shifted").to_csv(sq_path, index=False)
 
+    var_path = results / "var_backtest.csv"
+    pd.concat(var_parts).to_csv(var_path, index=False)
+    light_path = results / "traffic_light.csv"
+    traffic = pd.concat(light_parts)
+    traffic.to_csv(light_path, index=False)
+
     checksums_path = write_checksums(raw, results)
     retrieved = (raw / "RETRIEVED.txt").read_text().strip()
     return [
@@ -79,8 +134,11 @@ def build_all(raw: Path, results: Path, charts: Path) -> list[Path]:
         losses_path,
         dm_path,
         sq_path,
+        var_path,
+        light_path,
         checksums_path,
         *volatility_chart(rv, retrieved, charts),
         *forecast_chart(rv, forecasts, "ewma", retrieved, charts),
         *qlike_chart(losses, dm, retrieved, charts),
+        *exceedance_chart(traffic, retrieved, charts),
     ]
