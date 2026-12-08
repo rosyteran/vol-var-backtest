@@ -32,15 +32,18 @@ def diebold_mariano(loss_a: pd.Series, loss_b: pd.Series, lag: int | None = None
     s = dc @ dc / n
     for k in range(1, lag + 1):
         s += 2 * (1 - k / (lag + 1)) * (dc[k:] @ dc[:-k]) / n
+    if s <= 0:  # constant d: no variance to test against, never report p = 0
+        return float("nan"), float("nan")
     stat = d.mean() / np.sqrt(s / n)
     return float(stat), float(2 * norm.sf(abs(stat)))
 
 
 def holm(pvalues: Sequence[float]) -> np.ndarray:
     p = np.asarray(pvalues, float)
-    order = np.argsort(p)
-    adj = np.maximum.accumulate((len(p) - np.arange(len(p))) * p[order])
-    out = np.empty(len(p))
+    out = np.full(len(p), np.nan)  # nan stays in place; family size still counts it
+    idx = np.flatnonzero(~np.isnan(p))
+    order = idx[np.argsort(p[idx])]
+    adj = np.maximum.accumulate((len(p) - np.arange(len(order))) * p[order])
     out[order] = np.minimum(adj, 1)
     return out
 

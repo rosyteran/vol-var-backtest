@@ -74,3 +74,17 @@ def test_dm_table():
     t = dm_table(rv, fc, ["rolling"])
     assert len(t) == 2 and (t.family_size == 2).all()
     assert (t.p_holm >= t.p_value).all() and (t.vs == "ewma").all()
+
+
+@pytest.mark.parametrize("c", [0.0, 0.5])
+def test_dm_constant_d_is_nan_without_warning(c):
+    import warnings
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        stat, p = diebold_mariano(pd.Series(np.full(50, c)), pd.Series(np.zeros(50)))
+    assert np.isnan(stat) and np.isnan(p)
+
+
+def test_holm_keeps_nan_in_place():
+    np.testing.assert_allclose(holm([0.01, np.nan, 0.04]), [0.03, np.nan, 0.08])
