@@ -69,7 +69,7 @@ Prices come from Yahoo Finance through [yfinance](https://github.com/ranaroussi/
 - Four assets only: one each for stocks, long Treasuries, gold and oil. Nothing here says what happens for other assets.
 - USO has a structural break in 2020: a reverse split, a changed futures roll policy and negative oil futures prices. Later milestones handle it. Until then, treat USO figures with care.
 - Forecasts are 1-day horizon only.
-- GARCH persistence (alpha + beta) reaches arch's stationarity limit (0.9999 or more) in some refits: 83 of 224 for SPY, 27 for TLT, 3 for USO and none for GLD. That is close to integrated GARCH. It does not affect 1-day forecasts.
+- GARCH persistence (alpha + beta) reaches 0.9999 or more, at arch's limit of 1, in some refits (83 of 224 for SPY, 27 for TLT, 3 for USO and none for GLD), so the fitted model is close to integrated GARCH. This matters most for multi-day horizons, not for the 1-day forecasts here.
 - The clustering table uses the whole sample. It describes the data, not a forecast.
 
 ## Next
