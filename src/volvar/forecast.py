@@ -18,6 +18,7 @@ class Model(Protocol):
 class Rolling:
     name = "rolling"
     window = 20
+    min_history = 20  # smallest history length for which predict is defined
 
     def fit(self, returns: pd.Series, rv: pd.Series) -> dict:
         return {}
@@ -25,11 +26,16 @@ class Rolling:
     def predict(self, params: dict, returns: pd.Series, rv: pd.Series) -> float:
         return float((returns.iloc[-self.window :] ** 2).mean())
 
+    def in_sample_path(self, params: dict, returns: pd.Series, rv: pd.Series) -> pd.Series:
+        """predict(returns[:s]) for every s in [min_history, len(returns)), indexed by returns.index[s]."""
+        return (returns**2).rolling(self.window).mean().shift(1).iloc[self.min_history :]
+
 
 class EWMA:
     name = "ewma"
     lam = 0.94
     seed_n = 500
+    min_history = seed_n
 
     def fit(self, returns: pd.Series, rv: pd.Series) -> dict:
         return {}
@@ -38,6 +44,13 @@ class EWMA:
         sq = returns.to_numpy() ** 2
         seeded = pd.Series([sq[: self.seed_n].mean(), *sq[self.seed_n :]])
         return float(seeded.ewm(alpha=1 - self.lam, adjust=False).mean().iloc[-1])
+
+    def in_sample_path(self, params: dict, returns: pd.Series, rv: pd.Series) -> pd.Series:
+        """predict(returns[:s]) for every s in [min_history, len(returns)), indexed by returns.index[s]."""
+        sq = returns.to_numpy() ** 2
+        seeded = pd.Series([sq[: self.seed_n].mean(), *sq[self.seed_n :]])
+        path = seeded.ewm(alpha=1 - self.lam, adjust=False).mean().iloc[:-1]  # element k is the forecast for s = seed_n + k
+        return pd.Series(path.to_numpy(), index=returns.index[self.seed_n :])
 
 
 def walk_forward(

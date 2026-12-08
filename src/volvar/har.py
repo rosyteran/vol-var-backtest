@@ -9,6 +9,7 @@ WEEK, MONTH = 5, 22
 class HAR:
     name = "har"
     floor = 1e-8
+    min_history = MONTH  # smallest history length for which predict is defined
 
     def fit(self, returns: pd.Series, rv: pd.Series) -> dict:
         x = pd.DataFrame({"d": rv, "w": rv.rolling(WEEK).mean(), "m": rv.rolling(MONTH).mean()})
@@ -22,3 +23,13 @@ class HAR:
         last = rv.iloc[-MONTH:].to_numpy()
         value = params["b0"] + params["b_d"] * last[-1] + params["b_w"] * last[-WEEK:].mean() + params["b_m"] * last.mean()
         return max(float(value), self.floor)
+
+    def in_sample_path(self, params: dict, returns: pd.Series, rv: pd.Series) -> pd.Series:
+        """predict(rv[:s]) for every s in [min_history, len(rv)), indexed by rv.index[s]."""
+        value = (
+            params["b0"]
+            + params["b_d"] * rv.shift(1)
+            + params["b_w"] * rv.rolling(WEEK).mean().shift(1)
+            + params["b_m"] * rv.rolling(MONTH).mean().shift(1)
+        )
+        return value.iloc[self.min_history :].clip(lower=self.floor)
