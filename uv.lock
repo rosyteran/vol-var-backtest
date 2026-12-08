@@ -1360,6 +1360,7 @@ dependencies = [
     { name = "numpy" },
     { name = "pandas" },
     { name = "scipy" },
+    { name = "statsmodels" },
     { name = "yfinance" },
 ]
 
@@ -1375,6 +1376,7 @@ requires-dist = [
     { name = "numpy", specifier = ">=2.5.5" },
     { name = "pandas", specifier = ">=3.1.2" },
     { name = "scipy", specifier = ">=1.18.1" },
+    { name = "statsmodels", specifier = ">=0.15.0" },
     { name = "yfinance", specifier = ">=1.8.0" },
 ]
 
